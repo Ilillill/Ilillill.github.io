@@ -17,8 +17,8 @@
             --task-bg: #ffffff;
             --delete-btn-color: #ff3b30;
             
-            --shadow-sm: 0 2px 10px rgba(0,0,0,0.06);
-            --shadow-md: 0 6px 20px rgba(0,0,0,0.09);
+            --shadow-sm: 0 2px 6px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.07);
             --shadow-modal: 0 12px 40px rgba(0,0,0,0.12);
         }
 
@@ -27,45 +27,45 @@
             background-color: var(--bg-color);
             color: var(--text);
             margin: 0;
-            padding: 16px; 
+            padding: 10px 14px; 
             display: flex;
             flex-direction: column; 
             height: 100vh;
             box-sizing: border-box;
-            gap: 16px; 
+            gap: 10px; 
         }
 
         #top-toolbar {
             display: flex;
-            gap: 12px;
+            gap: 8px;
             align-items: center;
-            padding-bottom: 12px;
+            padding-bottom: 8px;
             border-bottom: 1px solid var(--border);
             flex-wrap: wrap;
-            max-width: 680px;
+            max-width: 960px;
             width: 100%;
             margin: 0 auto;
         }
 
         #add-task-form {
             flex: 1; 
-            min-width: 180px;
+            min-width: 160px;
         }
 
         .divider {
             width: 1px;
-            height: 20px;
+            height: 18px;
             background: var(--border);
             margin: 0 2px;
         }
 
         .text-input {
-            padding: 8px 12px; 
+            padding: 6px 10px; 
             border-radius: 6px;
             border: 1px solid transparent;
             background: var(--input-bg);
             color: var(--text);
-            font-size: 0.9rem;
+            font-size: 0.82rem;
             outline: none;
             transition: all 0.2s;
             width: 100%;
@@ -94,10 +94,10 @@
             background: var(--accent);
             color: #fff;
             border: none;
-            padding: 8px 12px; 
+            padding: 6px 10px; 
             border-radius: 6px;
             font-weight: 500;
-            font-size: 0.85rem;
+            font-size: 0.78rem;
             cursor: pointer;
             transition: all 0.2s;
             white-space: nowrap;
@@ -111,24 +111,24 @@
         #board-wrapper {
             flex: 1;
             overflow-y: auto;
-            padding: 4px 8px 24px 8px;
+            padding: 2px 4px 16px 4px;
         }
 
         #list-container {
-            max-width: 680px;
+            max-width: 960px;
             width: 100%;
             margin: 0 auto;
             display: flex;
             flex-direction: column;
-            gap: 18px;
+            gap: 10px;
         }
 
         #intake-container {
             display: none; 
             flex-direction: column;
-            gap: 6px;
-            padding: 12px;
-            border-radius: 10px;
+            gap: 4px;
+            padding: 8px;
+            border-radius: 8px;
             background: var(--surface);
             box-shadow: var(--shadow-sm);
             width: 100%;
@@ -138,7 +138,7 @@
 
         .category-box {
             background: var(--surface);
-            border-radius: 12px;
+            border-radius: 9px;
             display: flex;
             flex-direction: column; 
             transition: box-shadow 0.2s ease, transform 0.15s ease;
@@ -149,16 +149,16 @@
         }
 
         .category-box.drag-over-cat {
-            border-top: 3px solid var(--accent);
+            border-top: 2px solid var(--accent);
         }
 
         .category-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 12px 16px; 
-            border-top-left-radius: 12px;
-            border-top-right-radius: 12px;
+            padding: 6px 10px; 
+            border-top-left-radius: 9px;
+            border-top-right-radius: 9px;
             background: #ffffff; 
             border-bottom: 1px solid var(--border);
             transition: background 0.2s;
@@ -172,16 +172,16 @@
         .category-header-left {
             display: flex;
             align-items: center;
-            gap: 14px;
+            gap: 10px;
             cursor: pointer;
             flex: 1;
         }
 
         .category-image {
-            width: 44px; 
-            height: 44px;
+            width: 32px; 
+            height: 32px;
             object-fit: cover;
-            border-radius: 8px; 
+            border-radius: 6px; 
             background: transparent; 
             display: block; 
             flex-shrink: 0;
@@ -189,40 +189,40 @@
         
         .category-title {
             font-weight: 600;
-            font-size: 1.2rem; 
+            font-size: 0.95rem; 
             color: var(--text);
         }
 
         .fallback-icon {
-            width: 44px; 
-            height: 44px;
+            width: 32px; 
+            height: 32px;
             display: flex;
             align-items: center;
             justify-content: center;
             color: var(--text-secondary);
             background: var(--input-bg);
-            border-radius: 8px;
+            border-radius: 6px;
             flex-shrink: 0;
         }
 
         .cat-controls {
             display: flex;
             align-items: center;
-            gap: 4px;
+            gap: 3px;
         }
 
         .move-btn {
             background: var(--input-bg);
             border: none;
             color: var(--text-secondary);
-            width: 28px;
-            height: 28px;
-            border-radius: 6px;
+            width: 22px;
+            height: 22px;
+            border-radius: 5px;
             cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 0.85rem;
+            font-size: 0.72rem;
             transition: all 0.15s;
         }
 
@@ -232,21 +232,21 @@
         }
 
         .task-list {
-            min-height: 44px; 
+            min-height: 28px; 
             display: flex;
             flex-direction: column; 
-            gap: 6px; 
-            padding: 12px; 
-            border-bottom-left-radius: 12px;
-            border-bottom-right-radius: 12px;
+            gap: 3px; 
+            padding: 6px 8px; 
+            border-bottom-left-radius: 9px;
+            border-bottom-right-radius: 9px;
         }
 
         .task-card {
             background: var(--task-bg);
-            padding: 8px 12px; 
-            border-radius: 8px;
+            padding: 4px 9px; 
+            border-radius: 6px;
             cursor: grab; 
-            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
             user-select: none;
             display: flex; 
             align-items: center;
@@ -254,7 +254,7 @@
             width: 100%; 
             box-sizing: border-box;
             border: 1px solid var(--border);
-            transition: box-shadow 0.2s, transform 0.1s, border-color 0.15s;
+            transition: box-shadow 0.15s, background 0.15s, border-color 0.15s;
         }
 
         .task-card:hover {
@@ -275,12 +275,13 @@
 
         .task-card span {
             word-break: break-word; 
-            font-size: 0.9rem; 
+            font-size: 0.76rem; 
             font-weight: 400;
+            line-height: 1.25;
         }
 
         .task-date {
-            font-size: 0.72rem;
+            font-size: 0.62rem;
             color: #a0a0a5;
             margin-left: 8px;
             font-style: normal;
@@ -300,7 +301,7 @@
         }
         
         .modal-box {
-            background: var(--surface); padding: 24px; border-radius: 12px;
+            background: var(--surface); padding: 20px; border-radius: 12px;
             width: 300px; box-shadow: var(--shadow-modal);
             border: 1px solid var(--border);
             transform: scale(0.97); transition: transform 0.2s;
@@ -308,7 +309,7 @@
 
         #completed-modal .modal-box {
             width: 90%;
-            max-width: 600px;
+            max-width: 720px;
             max-height: 80vh;
             display: flex;
             flex-direction: column;
@@ -319,25 +320,25 @@
             overflow-y: auto;
             background: var(--input-bg);
             border-radius: 8px;
-            padding: 12px;
-            margin-bottom: 16px;
+            padding: 10px;
+            margin-bottom: 12px;
         }
         
         .modal-overlay.active { opacity: 1; }
         .modal-overlay.active .modal-box { transform: scale(1); }
 
-        .modal-box h3 { margin-top: 0; margin-bottom: 16px; font-size: 1rem; color: var(--text); font-weight: 500;}
-        .modal-box input { margin-bottom: 12px; }
-        .modal-btn-group { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+        .modal-box h3 { margin-top: 0; margin-bottom: 14px; font-size: 0.95rem; color: var(--text); font-weight: 500;}
+        .modal-box input { margin-bottom: 10px; }
+        .modal-btn-group { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
         
         .btn-cancel { 
             background: var(--input-bg); color: var(--text); 
-            border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 500;
+            border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: 500; font-size: 0.82rem;
         }
         .btn-cancel:hover { background: #e5e5ea; }
         .btn-delete { 
             background: var(--delete-btn-color); color: #fff; 
-            border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 500;
+            border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: 500; font-size: 0.82rem;
         }
         .btn-delete:disabled { opacity: 0.4; cursor: not-allowed; }
     </style>
@@ -350,7 +351,7 @@
             <h3>Add New Category</h3>
             <input type="text" id="add-cat-name" class="text-input" placeholder="Category Name" autocomplete="off" required>
             <input type="file" id="add-cat-file" accept="image/png, image/jpeg" style="display: none;" required>
-            <label for="add-cat-file" id="add-cat-file-label" class="text-input file-label" style="width: 100%; margin-bottom: 12px;">Choose Icon...</label>
+            <label for="add-cat-file" id="add-cat-file-label" class="text-input file-label" style="width: 100%; margin-bottom: 10px;">Choose Icon...</label>
             <div class="modal-btn-group">
                 <button class="btn-cancel" onclick="closeAddCategoryModal()">Cancel</button>
                 <button class="action-btn" id="add-cat-save-btn">Add Category</button>
@@ -436,7 +437,7 @@
                 <div class="task-list drop-zone" id="repeatable_tasks"></div>
             </div>
 
-            <div id="categories-list" style="display: flex; flex-direction: column; gap: 18px;"></div>
+            <div id="categories-list" style="display: flex; flex-direction: column; gap: 10px;"></div>
         </div>
     </div>
 
@@ -463,7 +464,7 @@
 
         let currentTasks = {};
         let currentCategories = {};
-        let dragType = null; // 'task' | 'category'
+        let dragType = null;
         let draggedId = null;
         let currentDragSourceCategory = ''; 
         let currentEditingCatId = null; 
@@ -612,9 +613,9 @@
                 const dateDisplay = task.completedDate ? `<span class="task-date">${task.completedDate}</span>` : '';
                 card.innerHTML = `<span>${task.text}</span>${dateDisplay}`;
             } else {
-                if (task.category === 'intake') { card.style.borderLeft = '4px solid var(--text-secondary)'; }
-                else if (task.category === 'repeatable_tasks') { card.style.borderLeft = '4px solid #ff9800'; }
-                else { card.style.borderLeft = '4px solid var(--accent)'; }
+                if (task.category === 'intake') { card.style.borderLeft = '3px solid var(--text-secondary)'; }
+                else if (task.category === 'repeatable_tasks') { card.style.borderLeft = '3px solid #ff9800'; }
+                else { card.style.borderLeft = '3px solid var(--accent)'; }
                 card.innerHTML = `<span>${task.text}</span>`;
             }
             
@@ -685,7 +686,7 @@
             
             const repeatIconHtml = safeRepeatImage 
                 ? `<img src="${safeRepeatImage}" alt="Repeatable Tasks" class="category-image">`
-                : `<div class="fallback-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg></div>`;
+                : `<div class="fallback-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg></div>`;
             
             repeatHeader.innerHTML = `<div class="category-header-left">${repeatIconHtml}<span class="category-title">${repeatName}</span></div>`;
             repeatHeader.onclick = () => openCategoryModal('repeatable_tasks', repeatName, safeRepeatImage);
@@ -709,7 +710,7 @@
                 
                 const headerIcon = safeImage && safeImage.trim() !== "" 
                     ? `<img src="${safeImage}" alt="${safeName}" class="category-image">` 
-                    : `<div class="fallback-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect></svg></div>`;
+                    : `<div class="fallback-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect></svg></div>`;
 
                 catBox.innerHTML = `
                     <div class="category-header">
@@ -729,7 +730,6 @@
                 const catTasks = sortTasksList(Object.entries(currentTasks).filter(([_, t]) => t.category === catId));
                 catTasks.forEach(([tId, t]) => taskListEl.appendChild(createTaskCard(tId, t)));
 
-                // Category Drag-and-Drop Reordering
                 catBox.addEventListener('dragstart', (e) => {
                     if (dragType === 'task') return;
                     dragType = 'category';
@@ -766,7 +766,6 @@
                 categoriesList.appendChild(catBox);
             });
 
-            // Drop zones for tasks dropped into empty space of a category or button
             document.querySelectorAll('.drop-zone').forEach(zone => {
                 zone.addEventListener('dragover', (e) => {
                     if (dragType !== 'task') return;
@@ -805,7 +804,6 @@
             });
         }
 
-        // File inputs
         const addCatFile = document.getElementById('add-cat-file');
         const addCatLabel = document.getElementById('add-cat-file-label');
         addCatFile.addEventListener('change', (e) => {
@@ -852,7 +850,6 @@
             });
         }
 
-        // Add Task
         document.getElementById('add-task-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const input = document.getElementById('new-task-input');
@@ -865,7 +862,6 @@
             } catch (error) { alert("FIREBASE ERROR: " + error.message); }
         });
 
-        // Toggle Repeatable
         document.getElementById('btn-toggle-repeatable').addEventListener('click', () => {
             repeatableVisible = !repeatableVisible;
             document.getElementById('repeatable-container').style.display = repeatableVisible ? 'flex' : 'none';
@@ -883,7 +879,6 @@
             setTimeout(() => modal.style.display = 'none', 200);
         }
 
-        // Add Category Modal
         document.getElementById('btn-open-add-cat').addEventListener('click', () => {
             document.getElementById('add-cat-name').value = '';
             addCatFile.value = '';
@@ -920,7 +915,6 @@
             }
         });
 
-        // Completed Modal
         document.getElementById('completed_tasks').addEventListener('click', () => showModal('completed-modal'));
         window.closeCompletedModal = () => hideModal('completed-modal');
 
@@ -937,7 +931,6 @@
             }
         });
 
-        // Edit Category Modal
         window.openCategoryModal = (catId, currentName, currentImage) => {
             currentEditingCatId = catId;
             const nameInput = document.getElementById('modal-cat-name');
@@ -1013,7 +1006,6 @@
             }
         });
 
-        // Edit Task Modal
         const taskTextEnter = (e) => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('modal-task-save-btn').click(); }};
         document.getElementById('modal-task-text').addEventListener('keydown', taskTextEnter);
         document.getElementById('modal-task-date').addEventListener('keydown', taskTextEnter);
