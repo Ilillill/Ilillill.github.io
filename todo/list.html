@@ -195,7 +195,7 @@
         .task-list {
             display: flex;
             flex-direction: column;
-            padding-left: 20px;
+            padding-left: 16px;
             padding-top: 2px;
             padding-bottom: 2px;
             min-height: 18px;
@@ -206,8 +206,9 @@
             cursor: grab; 
             user-select: none;
             display: flex; 
-            align-items: baseline;
+            align-items: flex-start;
             justify-content: space-between;
+            gap: 5px;
             font-size: 0.73rem;
             line-height: 1.3;
             border-radius: 3px;
@@ -226,8 +227,25 @@
             color: var(--text-secondary);
         }
 
+        .task-icon-btn {
+            background: none;
+            border: none;
+            padding: 0;
+            font-size: 0.72rem;
+            line-height: 1.3;
+            cursor: pointer;
+            flex-shrink: 0;
+            font-family: inherit;
+        }
+
+        .task-icon-btn:hover {
+            transform: scale(1.15);
+        }
+
         .task-text {
+            flex: 1;
             word-break: break-word;
+            cursor: pointer;
         }
 
         .task-date {
@@ -262,7 +280,7 @@
         
         .modal-box {
             background: var(--surface); padding: 18px; border-radius: 10px;
-            width: 300px; box-shadow: var(--shadow-modal);
+            width: 310px; box-shadow: var(--shadow-modal);
             border: 1px solid var(--border);
         }
 
@@ -287,6 +305,62 @@
         .modal-box h3 { margin: 0 0 10px 0; font-size: 0.88rem; font-weight: 600; }
         .modal-box input { margin-bottom: 8px; }
         .modal-btn-group { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
+
+        .task-edit-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .icon-picker-trigger {
+            width: 34px;
+            height: 28px;
+            border-radius: 5px;
+            border: 1px solid var(--border);
+            background: var(--input-bg);
+            font-size: 0.9rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .icon-picker-trigger:hover {
+            border-color: var(--accent);
+        }
+
+        #emoji-picker-popover {
+            display: none;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px;
+            box-shadow: var(--shadow-modal);
+            margin-bottom: 8px;
+        }
+
+        .emoji-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 4px;
+            margin-bottom: 6px;
+        }
+
+        .emoji-choice {
+            background: none;
+            border: none;
+            font-size: 0.95rem;
+            padding: 3px;
+            border-radius: 4px;
+            cursor: pointer;
+            line-height: 1;
+        }
+
+        .emoji-choice:hover {
+            background: var(--hover-bg);
+        }
         
         .btn-cancel { 
             background: var(--input-bg); color: var(--text); 
@@ -339,7 +413,16 @@
     <div id="task-modal" class="modal-overlay">
         <div class="modal-box">
             <h3>Manage Task</h3>
-            <input type="text" id="modal-task-text" class="text-input" autocomplete="off">
+            <div class="task-edit-row">
+                <button type="button" id="modal-task-icon-btn" class="icon-picker-trigger" title="Choose emoticon">⬜</button>
+                <input type="text" id="modal-task-text" class="text-input" style="margin-bottom: 0;" autocomplete="off">
+            </div>
+
+            <div id="emoji-picker-popover">
+                <div class="emoji-grid" id="emoji-grid"></div>
+                <input type="text" id="custom-emoji-input" class="text-input" style="margin-bottom: 0; font-size: 0.75rem;" placeholder="Type or paste any emoticon..." autocomplete="off">
+            </div>
+
             <input type="text" id="modal-task-date" class="text-input" autocomplete="off" placeholder="Completion Date (e.g., 2026-08-13)" style="display: none;">
             <div class="modal-btn-group">
                 <button class="btn-cancel" onclick="closeTaskModal()">Cancel</button>
@@ -409,6 +492,12 @@
         const tasksRef = collection(db, "command_board_tasks");
         const categoriesRef = collection(db, "command_board_categories"); 
 
+        const EMOJI_CHOICES = [
+            "⬜", "☑️", "✅", "📌", "⭐", "🔥", "⚡", "💡",
+            "🎯", "📝", "📦", "🔧", "🐍", "🌿", "📚", "💬",
+            "⏳", "🚀", "🎨", "🛒", "🏠", "💻", "🔔", "❓"
+        ];
+
         let currentTasks = {};
         let currentCategories = {};
         let dragType = null;
@@ -416,7 +505,49 @@
         let currentDragSourceCategory = ''; 
         let currentEditingCatId = null; 
         let currentEditingTaskId = null;
+        let currentEditingTaskIcon = "⬜";
         let repeatableVisible = false;
+
+        // Build emoji picker grid
+        const emojiGrid = document.getElementById('emoji-grid');
+        const emojiPopover = document.getElementById('emoji-picker-popover');
+        const modalIconBtn = document.getElementById('modal-task-icon-btn');
+        const customEmojiInput = document.getElementById('custom-emoji-input');
+
+        EMOJI_CHOICES.forEach(em => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'emoji-choice';
+            btn.textContent = em;
+            btn.addEventListener('click', () => {
+                setSelectedTaskIcon(em);
+                emojiPopover.style.display = 'none';
+            });
+            emojiGrid.appendChild(btn);
+        });
+
+        function setSelectedTaskIcon(em) {
+            currentEditingTaskIcon = (em && em.trim()) ? em.trim() : "⬜";
+            modalIconBtn.textContent = currentEditingTaskIcon;
+            customEmojiInput.value = currentEditingTaskIcon;
+        }
+
+        modalIconBtn.addEventListener('click', () => {
+            const isOpen = emojiPopover.style.display === 'block';
+            emojiPopover.style.display = isOpen ? 'none' : 'block';
+            if (!isOpen) {
+                customEmojiInput.value = currentEditingTaskIcon;
+                customEmojiInput.focus();
+            }
+        });
+
+        customEmojiInput.addEventListener('input', (e) => {
+            const val = e.target.value.trim();
+            if (val) {
+                currentEditingTaskIcon = val;
+                modalIconBtn.textContent = val;
+            }
+        });
 
         signInAnonymously(auth).then(() => {
             onSnapshot(categoriesRef, (snapshot) => {
@@ -511,6 +642,7 @@
 
                 let newData = {
                     text: draggedTask.text,
+                    icon: draggedTask.icon || "⬜",
                     category: targetCategory,
                     order: newOrder,
                     createdAt: serverTimestamp()
@@ -549,21 +681,61 @@
             await batch.commit();
         }
 
+        async function completeTaskQuickly(taskId, task) {
+            if (!task || task.category === 'completed_tasks') return;
+            try {
+                const updates = {
+                    category: 'completed_tasks',
+                    completedDate: task.completedDate || new Date().toISOString().split('T')[0]
+                };
+                await updateDoc(doc(db, "command_board_tasks", taskId), updates);
+            } catch (error) {
+                alert("FIREBASE ERROR: " + error.message);
+            }
+        }
+
         function createTaskRow(taskId, task) {
             const row = document.createElement('div');
             row.className = 'task-row';
             row.draggable = true;
             row.id = taskId;
-            
-            if (task.category === 'completed_tasks') {
+
+            const taskIcon = task.icon || "⬜";
+            const isCompleted = task.category === 'completed_tasks';
+
+            const iconBtn = document.createElement('button');
+            iconBtn.type = 'button';
+            iconBtn.className = 'task-icon-btn';
+            iconBtn.textContent = isCompleted ? "✅" : taskIcon;
+            iconBtn.title = isCompleted ? "Completed" : "Click to complete task";
+            iconBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (!isCompleted) {
+                    completeTaskQuickly(taskId, task);
+                } else {
+                    openTaskModal(taskId, task.text, task.completedDate, task.category, taskIcon);
+                }
+            });
+
+            const textSpan = document.createElement('span');
+            textSpan.className = 'task-text';
+            textSpan.textContent = task.text;
+            textSpan.addEventListener('click', () => {
+                openTaskModal(taskId, task.text, task.completedDate, task.category, taskIcon);
+            });
+
+            row.appendChild(iconBtn);
+            row.appendChild(textSpan);
+
+            if (isCompleted) {
                 row.classList.add('task-completed');
-                const dateDisplay = task.completedDate ? `<span class="task-date">${task.completedDate}</span>` : '';
-                row.innerHTML = `<span class="task-text">${task.text}</span>${dateDisplay}`;
-            } else {
-                row.innerHTML = `<span class="task-text">${task.text}</span>`;
+                if (task.completedDate) {
+                    const dateSpan = document.createElement('span');
+                    dateSpan.className = 'task-date';
+                    dateSpan.textContent = task.completedDate;
+                    row.appendChild(dateSpan);
+                }
             }
-            
-            row.addEventListener('click', () => { openTaskModal(taskId, task.text, task.completedDate, task.category); });
 
             row.addEventListener('dragstart', (e) => {
                 e.stopPropagation();
@@ -786,7 +958,7 @@
             input.value = '';
             input.focus();
             try { 
-                await addDoc(tasksRef, { text: taskText, category: 'intake', createdAt: serverTimestamp() }); 
+                await addDoc(tasksRef, { text: taskText, icon: "⬜", category: 'intake', createdAt: serverTimestamp() }); 
             } catch (error) { alert("FIREBASE ERROR: " + error.message); }
         });
 
@@ -920,9 +1092,12 @@
         document.getElementById('modal-task-text').addEventListener('keydown', taskTextEnter);
         document.getElementById('modal-task-date').addEventListener('keydown', taskTextEnter);
 
-        window.openTaskModal = (taskId, text, date, category) => {
+        window.openTaskModal = (taskId, text, date, category, icon = "⬜") => {
             currentEditingTaskId = taskId;
             document.getElementById('modal-task-text').value = text;
+            emojiPopover.style.display = 'none';
+            setSelectedTaskIcon(icon || "⬜");
+
             const dateInput = document.getElementById('modal-task-date');
             if (category === 'completed_tasks') {
                 dateInput.style.display = 'block';
@@ -936,6 +1111,7 @@
 
         window.closeTaskModal = () => {
             hideModal('task-modal');
+            emojiPopover.style.display = 'none';
             currentEditingTaskId = null;
         };
 
@@ -943,7 +1119,8 @@
             if (!currentEditingTaskId) return;
             const newText = document.getElementById('modal-task-text').value.trim();
             const dateInput = document.getElementById('modal-task-date');
-            let updates = { text: newText };
+            const finalIcon = (customEmojiInput.value.trim() || currentEditingTaskIcon || "⬜");
+            let updates = { text: newText, icon: finalIcon };
             if (dateInput.style.display === 'block') {
                 updates.completedDate = dateInput.value.trim();
             }
