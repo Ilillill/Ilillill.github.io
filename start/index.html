@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bookmarks</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --bg-page: #ffffff;
+      --card-border: #eceef2;
+      --card-header-bg: #f6f7f9;
+      --text-main: #1f2328;
+      --text-muted: #656d76;
+      --accent-soft: #eef4ff;
+      --accent-border: #b6d4fe;
+      --shadow-sm: 0 2px 8px rgba(16, 24, 40, 0.04);
+      --shadow-md: 0 6px 18px rgba(16, 24, 40, 0.07);
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      padding-bottom: 92px;
+      margin: 0;
+    }
+
+    .main-container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 20px 24px;
+    }
+
+    /* Top Never-Collapse Cards Grid: 1 -> 2 -> 3 -> 4 columns */
+    .pinned-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+
+    @media (min-width: 576px) {
+      .pinned-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (min-width: 900px) {
+      .pinned-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (min-width: 1200px) {
+      .pinned-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .pinned-card {
+      background: #ffffff;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pinned-card:hover {
+      box-shadow: var(--shadow-md);
+    }
+
+    .pinned-card-header {
+      background: var(--card-header-bg);
+      padding: 11px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      font-weight: 600;
+      font-size: 1.02rem;
+      border-bottom: 1px solid #f0f2f5;
+      position: relative;
+    }
+
+    .pinned-card-body {
+      padding: 10px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      flex: 1;
+    }
+
+    /* Bookmark Item Row */
+    .bm-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-radius: 8px;
+      padding: 6px 8px;
+      transition: background-color 0.12s ease;
+    }
+
+    .bm-row:hover {
+      background-color: #f5f7fa;
+    }
+
+    .bm-link {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--text-main);
+      font-size: 0.92rem;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .bm-link:hover {
+      color: #0d6efd;
+    }
+
+    .bm-icon-wrap {
+      width: 20px;
+      height: 20px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .bm-icon-wrap img {
+      width: 18px;
+      height: 18px;
+      object-fit: contain;
+      border-radius: 3px;
+    }
+
+    .bm-colon {
+      color: #8c959f;
+      font-weight: 500;
+      margin-left: -3px;
+      margin-right: -1px;
+      user-select: none;
+    }
+
+    .bm-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Category Icon */
+    .cat-icon {
+      width: 26px;
+      height: 26px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 21px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .cat-icon img {
+      width: 24px;
+      height: 24px;
+      object-fit: contain;
+      border-radius: 4px;
+    }
+
+    /* Bootstrap Accordion Customization */
+    .custom-accordion .accordion-item {
+      border: 1px solid var(--card-border);
+      border-radius: 10px !important;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .custom-accordion .accordion-button {
+      background-color: #ffffff;
+      color: var(--text-main);
+      font-weight: 600;
+      font-size: 1.03rem;
+      padding: 13px 18px;
+      gap: 12px;
+      box-shadow: none !important;
+    }
+
+    .custom-accordion .accordion-button:not(.collapsed) {
+      background-color: #f8fbff;
+      color: #0a58ca;
+      border-bottom: 1px solid var(--accent-border);
+    }
+
+    .custom-accordion .accordion-item:has(.accordion-button:not(.collapsed)) {
+      border-color: var(--accent-border);
+      box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.12);
+    }
+
+    .accordion-bm-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px 24px;
+      padding: 6px 8px;
+    }
+
+    @media (min-width: 640px) {
+      .accordion-bm-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (min-width: 992px) {
+      .accordion-bm-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    /* Edit Mode Controls */
+    .bm-actions {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      margin-left: 8px;
+    }
+
+    body.edit-mode .bm-actions {
+      display: inline-flex;
+    }
+
+    .btn-icon-xs {
+      padding: 2px 6px;
+      font-size: 0.78rem;
+      line-height: 1.2;
+      border-radius: 5px;
+    }
+
+    /* Floating Bottom Dock */
+    .bottom-dock {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      border: 1px solid #e2e6ec;
+      border-radius: 12px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(16, 24, 40, 0.1);
+      z-index: 1040;
+    }
+
+    .dock-btn {
+      width: 38px;
+      height: 36px;
+      border: 1px solid #e6e9ef;
+      background: #ffffff;
+      color: #344054;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.05rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .dock-btn:hover {
+      background: #f3f5f8;
+      color: #0d6efd;
+      border-color: #cfd6e0;
+    }
+
+    .dock-btn.active {
+      background: #0d6efd;
+      color: #ffffff;
+      border-color: #0d6efd;
+    }
+
+    /* Print View Styling (Matches Screenshot 3) */
+    #print-view {
+      display: none;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .print-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    .print-table th.cat-banner {
+      text-align: center;
+      font-size: 1.55rem;
+      font-weight: 700;
+      padding: 16px 8px 10px;
+      background: #ffffff;
+      border-bottom: 1px solid #dee2e6;
+      color: #1f2328;
+    }
+
+    .print-table td {
+      padding: 7px 10px;
+      border-bottom: 1px solid #eceef2;
+      vertical-align: middle;
+    }
+
+    .print-table tr:nth-child(even) td {
+      background-color: #f8f9fa;
+    }
+
+    .print-table td.bm-name-col {
+      font-weight: 700;
+      width: 28%;
+      color: #1f2328;
+    }
+
+    .print-table td.bm-url-col a {
+      color: #0d6efd;
+      text-decoration: none;
+      word-break: break-all;
+    }
+
+    @media print {
+      #app-view, .bottom-dock, .modal {
+        display: none !important;
+      }
+      #print-view {
+        display: block !important;
+        padding: 0;
+      }
+      body {
+        padding-bottom: 0;
+      }
+    }
+
+    /* Icon preview box in modals */
+    .icon-preview-box {
+      width: 42px;
+      height: 42px;
+      border: 1px solid #dee2e6;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f8f9fa;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+    .icon-preview-box img {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Main Interactive Dashboard -->
+  <div id="app-view" class="main-container">
+    <div id="loading-indicator" class="text-center text-muted py-5">
+      <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+      Loading bookmarks...
+    </div>
+
+    <!-- Top Never-Collapse Cards -->
+    <div id="pinned-cards-container" class="pinned-grid"></div>
+
+    <!-- Collapsible Bootstrap Accordion Categories -->
+    <div class="accordion custom-accordion" id="categories-accordion"></div>
+  </div>
+
+  <!-- Dedicated Print View -->
+  <div id="print-view"></div>
+
+  <!-- Floating Bottom Action Bar -->
+  <div class="bottom-dock" role="toolbar" aria-label="Dashboard controls">
+    <button class="dock-btn" id="btn-add-bm" title="Add Bookmark" data-bs-toggle="tooltip">
+      <i class="bi bi-plus-square"></i>
+    </button>
+    <button class="dock-btn" id="btn-manage-cats" title="Manage Categories" data-bs-toggle="tooltip">
+      <i class="bi bi-tag"></i>
+    </button>
+    <button class="dock-btn" id="btn-edit-mode" title="Toggle Edit Mode" data-bs-toggle="tooltip">
+      <i class="bi bi-pencil-square"></i>
+    </button>
+    <button class="dock-btn" id="btn-print" title="Print Bookmarks" data-bs-toggle="tooltip">
+      <i class="bi bi-printer"></i>
+    </button>
+  </div>
+
+  <!-- Modal: Add / Edit Bookmark -->
+  <div class="modal fade" id="bookmarkModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-light">
+          <h5 class="modal-title fs-6 fw-bold" id="bookmarkModalTitle">Add Bookmark</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="bookmarkForm">
+          <div class="modal-body">
+            <input type="hidden" id="bm-id">
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Category</label>
+              <select class="form-select" id="bm-category" required></select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Name</label>
+              <input type="text" class="form-control" id="bm-title" placeholder="e.g. SpanishDict" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">URL</label>
+              <input type="url" class="form-control" id="bm-url" placeholder="https://..." required>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Custom Icon <span class="text-muted fw-normal">(Optional — overrides website favicon)</span></label>
+              <div class="d-flex align-items-center gap-2">
+                <div class="icon-preview-box" id="bm-icon-preview">🌐</div>
+                <input type="text" class="form-control" id="bm-custom-icon" placeholder="Emoji (📚), image URL, or upload PNG →">
+                <label class="btn btn-outline-secondary mb-0" title="Upload PNG/SVG Icon">
+                  <i class="bi bi-upload"></i>
+                  <input type="file" id="bm-icon-file" accept="image/*" hidden>
+                </label>
+                <button type="button" class="btn btn-outline-danger" id="bm-clear-icon" title="Reset to Auto Favicon">
+                  <i class="bi bi-x-lg"></i>
+                </button>
+              </div>
+              <div class="form-text">Leave blank to automatically fetch the site's favicon.</div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light">
+            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-sm btn-primary px-3">Save Bookmark</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Manage Categories -->
+  <div class="modal fade" id="categoriesModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-light">
+          <h5 class="modal-title fs-6 fw-bold">Manage Categories</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <!-- Add / Edit Category Form -->
+          <form id="categoryForm" class="p-3 bg-light rounded-3 border mb-4">
+            <input type="hidden" id="cat-id">
+            <div class="row g-2 align-items-end">
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">Category Name</label>
+                <input type="text" class="form-control form-control-sm" id="cat-name" placeholder="e.g. AI & Tasks" required>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">Icon (Emoji, URL, or Upload)</label>
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text" id="cat-icon-preview">📁</span>
+                  <input type="text" class="form-control" id="cat-icon" placeholder="🧙‍♂️ or https://...">
+                  <label class="btn btn-outline-secondary mb-0" title="Upload Icon">
+                    <i class="bi bi-upload"></i>
+                    <input type="file" id="cat-icon-file" accept="image/*" hidden>
+                  </label>
+                </div>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small fw-semibold">Display Style</label>
+                <select class="form-select form-select-sm" id="cat-type">
+                  <option value="pinned">Top Card</option>
+                  <option value="accordion">Accordion</option>
+                </select>
+              </div>
+              <div class="col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-sm btn-primary w-100" id="cat-submit-btn">Add</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="cat-cancel-edit" title="Cancel Edit">
+                  <i class="bi bi-x"></i>
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <!-- Category Lists -->
+          <h6 class="small text-uppercase text-muted fw-bold mb-2">Top Never-Collapse Cards</h6>
+          <div id="manage-pinned-list" class="list-group mb-4"></div>
+
+          <h6 class="small text-uppercase text-muted fw-bold mb-2">Collapsible Accordion Categories</h6>
+          <div id="manage-accordion-list" class="list-group"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap JS Bundle -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- Firebase Modular SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, onValue, set, push, update, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBxKv-xXahSO2TEtwVwXTfU1eJ1ZsaaMAc",
+      authDomain: "tasks-de4d9.firebaseapp.com",
+      databaseURL: "https://tasks-de4d9-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "tasks-de4d9",
+      storageBucket: "tasks-de4d9.firebasestorage.app",
+      messagingSenderId: "843884073680",
+      appId: "1:843884073680:web:4410b9e93909986d0a6303"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const rootRef = ref(db, "bookmarksApp");
+
+    // Application State
+    let state = {
+      categories: {},
+      bookmarks: {}
+    };
+    let editMode = false;
+    let openAccordionIds = new Set();
+
+    // Bootstrap Modals & Tooltips
+    const bookmarkModal = new bootstrap.Modal(document.getElementById("bookmarkModal"));
+    const categoriesModal = new bootstrap.Modal(document.getElementById("categoriesModal"));
+    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el));
+
+    // Helper: Resize uploaded image to lightweight 64x64 transparent PNG Data URL for Firebase RTDB
+    function processUploadedIcon(file, callback) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          const size = 64;
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          const scale = Math.min(size / img.width, size / img.height);
+          const w = img.width * scale;
+          const h = img.height * scale;
+          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+          callback(canvas.toDataURL("image/png"));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Helper: Render icon HTML (custom image URL/base64, emoji, or auto favicon)
+    function renderIconHTML(customIcon, url, fallbackEmoji = "🌐") {
+      const val = (customIcon || "").trim();
+      if (val) {
+        if (val.startsWith("http://") || val.startsWith("https://") || val.startsWith("data:image/")) {
+          return `<img src="${escapeAttr(val)}" alt="" onerror="this.replaceWith(document.createTextNode('${fallbackEmoji}'))">`;
+        }
+        return escapeHTML(val);
+      }
+      if (url) {
+        try {
+          const domain = new URL(url).hostname;
+          const faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
+          return `<img src="${faviconUrl}" alt="" onerror="this.replaceWith(document.createTextNode('🌐'))">`;
+        } catch {
+          return "🌐";
+        }
+      }
+      return fallbackEmoji;
+    }
+
+    function escapeHTML(str) {
+      return String(str || "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function escapeAttr(str) {
+      return String(str || "").replace(/"/g, "&quot;");
+    }
+
+    // Seed initial layout if database node is brand new
+    async function seedInitialDataIfEmpty() {
+      const seedData = {
+        categories: {
+          cat_ai: { name: "AI & Tasks", icon: "🧙‍♂️", type: "pinned", order: 1 },
+          cat_ent_top: { name: "Entertainment", icon: "🎮", type: "pinned", order: 2 },
+          cat_off_top: { name: "Office", icon: "✋", type: "pinned", order: 3 },
+          cat_trv_top: { name: "Travel", icon: "🗺️", type: "pinned", order: 4 },
+          cat_edu: { name: "Education", icon: "🇪🇸", type: "accordion", order: 5 },
+          cat_ent_acc: { name: "Entertainment", icon: "🐸", type: "accordion", order: 6 },
+          cat_off_acc: { name: "Office", icon: "🪶", type: "accordion", order: 7 },
+          cat_oli: { name: "Oliver", icon: "🦖", type: "accordion", order: 8 },
+          cat_trv_acc: { name: "Travel", icon: "🌀", type: "accordion", order: 9 }
+        },
+        bookmarks: {
+          bm_1: { categoryId: "cat_ai", title: "Daily Tasks", url: "https://ilillill.github.io/", customIcon: "", order: 1 },
+          bm_2: { categoryId: "cat_ai", title: "Gemini", url: "https://gemini.google.com/", customIcon: "", order: 2 },
+          bm_3: { categoryId: "cat_ai", title: "GPT", url: "https://chatgpt.com/", customIcon: "", order: 3 },
+          bm_4: { categoryId: "cat_ai", title: "Images Flow", url: "https://labs.google/fx/tools/flow", customIcon: "", order: 4 },
+
+          bm_5: { categoryId: "cat_ent_top", title: "Games Amazon", url: "https://gaming.amazon.com/home", customIcon: "", order: 1 },
+          bm_6: { categoryId: "cat_ent_top", title: "Games Epic", url: "https://store.epicgames.com/en-US/", customIcon: "", order: 2 },
+          bm_7: { categoryId: "cat_ent_top", title: "Video Disney", url: "https://www.disneyplus.com/", customIcon: "", order: 3 },
+          bm_8: { categoryId: "cat_ent_top", title: "Video YouTube", url: "https://www.youtube.com/", customIcon: "", order: 4 },
+
+          bm_9: { categoryId: "cat_off_top", title: "Drive", url: "https://drive.google.com/", customIcon: "", order: 1 },
+          bm_10: { categoryId: "cat_off_top", title: "GitHub", url: "https://github.com/", customIcon: "", order: 2 },
+          bm_11: { categoryId: "cat_off_top", title: "Home", url: "https://home.google.com/", customIcon: "", order: 3 },
+          bm_12: { categoryId: "cat_off_top", title: "SpanishDict", url: "https://www.spanishdict.com/", customIcon: "", order: 4 },
+
+          bm_13: { categoryId: "cat_trv_top", title: "Buckie", url: "https://www.yr.no/", customIcon: "", order: 1 },
+          bm_14: { categoryId: "cat_trv_top", title: "Elgin", url: "https://www.yr.no/", customIcon: "", order: 2 },
+          bm_15: { categoryId: "cat_trv_top", title: "Huntly", url: "https://www.yr.no/", customIcon: "", order: 3 },
+          bm_16: { categoryId: "cat_trv_top", title: "Maps", url: "https://maps.google.com/", customIcon: "", order: 4 },
+
+          bm_17: { categoryId: "cat_edu", title: "Etutor", url: "https://www.etutor.pl/profil", customIcon: "", order: 1 },
+          bm_18: { categoryId: "cat_edu", title: "Geography", url: "https://www.geoguessr.com/quiz/seterra", customIcon: "", order: 2 },
+          bm_19: { categoryId: "cat_edu", title: "Open University", url: "https://msds.open.ac.uk/students/", customIcon: "", order: 3 },
+          bm_20: { categoryId: "cat_edu", title: "Spanish Dictionary", url: "https://www.spanishdict.com/", customIcon: "", order: 4 },
+          bm_21: { categoryId: "cat_edu", title: "Spanish - FlashCards
