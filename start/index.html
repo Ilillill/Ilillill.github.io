@@ -23,7 +23,7 @@
       background-color: var(--bg-page);
       color: var(--text-main);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
-      padding-bottom: 92px;
+      padding-bottom: 80px;
       margin: 0;
     }
 
@@ -76,7 +76,6 @@
       font-weight: 600;
       font-size: 1.02rem;
       border-bottom: 1px solid #f0f2f5;
-      position: relative;
     }
 
     .pinned-card-body {
@@ -231,37 +230,38 @@
       border-radius: 5px;
     }
 
-    /* Floating Bottom Dock */
+    /* Compact Floating Bottom Dock */
     .bottom-dock {
       position: fixed;
-      bottom: 18px;
+      bottom: 14px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(255, 255, 255, 0.95);
+      background: rgba(255, 255, 255, 0.96);
       backdrop-filter: blur(8px);
       border: 1px solid #e2e6ec;
-      border-radius: 12px;
-      padding: 6px 10px;
+      border-radius: 10px;
+      padding: 4px 7px;
       display: flex;
       align-items: center;
-      gap: 8px;
-      box-shadow: 0 8px 24px rgba(16, 24, 40, 0.1);
+      gap: 5px;
+      box-shadow: 0 6px 18px rgba(16, 24, 40, 0.08);
       z-index: 1040;
     }
 
     .dock-btn {
-      width: 38px;
-      height: 36px;
+      width: 30px;
+      height: 28px;
       border: 1px solid #e6e9ef;
       background: #ffffff;
       color: #344054;
-      border-radius: 8px;
+      border-radius: 6px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.05rem;
+      font-size: 0.88rem;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: all 0.14s ease;
+      padding: 0;
     }
 
     .dock-btn:hover {
@@ -276,7 +276,14 @@
       border-color: #0d6efd;
     }
 
-    /* Print View Styling (Matches Screenshot 3) */
+    #sync-status {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      padding: 0 4px;
+      user-select: none;
+    }
+
+    /* Print View Styling */
     #print-view {
       display: none;
       max-width: 1200px;
@@ -335,7 +342,6 @@
       }
     }
 
-    /* Icon preview box in modals */
     .icon-preview-box {
       width: 42px;
       height: 42px;
@@ -374,20 +380,21 @@
   <!-- Dedicated Print View -->
   <div id="print-view"></div>
 
-  <!-- Floating Bottom Action Bar -->
+  <!-- Compact Floating Bottom Action Bar -->
   <div class="bottom-dock" role="toolbar" aria-label="Dashboard controls">
     <button class="dock-btn" id="btn-add-bm" title="Add Bookmark" data-bs-toggle="tooltip">
-      <i class="bi bi-plus-square"></i>
+      <i class="bi bi-plus-lg"></i>
     </button>
     <button class="dock-btn" id="btn-manage-cats" title="Manage Categories" data-bs-toggle="tooltip">
       <i class="bi bi-tag"></i>
     </button>
     <button class="dock-btn" id="btn-edit-mode" title="Toggle Edit Mode" data-bs-toggle="tooltip">
-      <i class="bi bi-pencil-square"></i>
+      <i class="bi bi-pencil"></i>
     </button>
     <button class="dock-btn" id="btn-print" title="Print Bookmarks" data-bs-toggle="tooltip">
       <i class="bi bi-printer"></i>
     </button>
+    <span id="sync-status" title="Database sync status">●</span>
   </div>
 
   <!-- Modal: Add / Edit Bookmark -->
@@ -447,7 +454,6 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body">
-          <!-- Add / Edit Category Form -->
           <form id="categoryForm" class="p-3 bg-light rounded-3 border mb-4">
             <input type="hidden" id="cat-id">
             <div class="row g-2 align-items-end">
@@ -482,7 +488,6 @@
             </div>
           </form>
 
-          <!-- Category Lists -->
           <h6 class="small text-uppercase text-muted fw-bold mb-2">Top Never-Collapse Cards</h6>
           <div id="manage-pinned-list" class="list-group mb-4"></div>
 
@@ -493,10 +498,8 @@
     </div>
   </div>
 
-  <!-- Bootstrap JS Bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-  <!-- Firebase Modular SDK -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getDatabase, ref, onValue, set, push, update, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
@@ -511,24 +514,167 @@
       appId: "1:843884073680:web:4410b9e93909986d0a6303"
     };
 
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
-    const rootRef = ref(db, "bookmarksApp");
+    const CACHE_KEY = "bookmarksApp_cache_v1";
+    const seedData = {
+      categories: {
+        cat_ai: { name: "AI & Tasks", icon: "🧙‍♂️", type: "pinned", order: 1 },
+        cat_ent_top: { name: "Entertainment", icon: "🎮", type: "pinned", order: 2 },
+        cat_off_top: { name: "Office", icon: "✋", type: "pinned", order: 3 },
+        cat_trv_top: { name: "Travel", icon: "🗺️", type: "pinned", order: 4 },
+        cat_edu: { name: "Education", icon: "🇪🇸", type: "accordion", order: 5 },
+        cat_ent_acc: { name: "Entertainment", icon: "🐸", type: "accordion", order: 6 },
+        cat_off_acc: { name: "Office", icon: "🪶", type: "accordion", order: 7 },
+        cat_oli: { name: "Oliver", icon: "🦖", type: "accordion", order: 8 },
+        cat_trv_acc: { name: "Travel", icon: "🌀", type: "accordion", order: 9 }
+      },
+      bookmarks: {
+        bm_1: { categoryId: "cat_ai", title: "Daily Tasks", url: "https://ilillill.github.io/", customIcon: "", order: 1 },
+        bm_2: { categoryId: "cat_ai", title: "Gemini", url: "https://gemini.google.com/", customIcon: "", order: 2 },
+        bm_3: { categoryId: "cat_ai", title: "GPT", url: "https://chatgpt.com/", customIcon: "", order: 3 },
+        bm_4: { categoryId: "cat_ai", title: "Images Flow", url: "https://labs.google/fx/tools/flow", customIcon: "", order: 4 },
 
-    // Application State
+        bm_5: { categoryId: "cat_ent_top", title: "Games Amazon", url: "https://gaming.amazon.com/home", customIcon: "", order: 1 },
+        bm_6: { categoryId: "cat_ent_top", title: "Games Epic", url: "https://store.epicgames.com/en-US/", customIcon: "", order: 2 },
+        bm_7: { categoryId: "cat_ent_top", title: "Video Disney", url: "https://www.disneyplus.com/", customIcon: "", order: 3 },
+        bm_8: { categoryId: "cat_ent_top", title: "Video YouTube", url: "https://www.youtube.com/", customIcon: "", order: 4 },
+
+        bm_9: { categoryId: "cat_off_top", title: "Drive", url: "https://drive.google.com/", customIcon: "", order: 1 },
+        bm_10: { categoryId: "cat_off_top", title: "GitHub", url: "https://github.com/", customIcon: "", order: 2 },
+        bm_11: { categoryId: "cat_off_top", title: "Home", url: "https://home.google.com/", customIcon: "", order: 3 },
+        bm_12: { categoryId: "cat_off_top", title: "SpanishDict", url: "https://www.spanishdict.com/", customIcon: "", order: 4 },
+
+        bm_13: { categoryId: "cat_trv_top", title: "Buckie", url: "https://www.yr.no/", customIcon: "", order: 1 },
+        bm_14: { categoryId: "cat_trv_top", title: "Elgin", url: "https://www.yr.no/", customIcon: "", order: 2 },
+        bm_15: { categoryId: "cat_trv_top", title: "Huntly", url: "https://www.yr.no/", customIcon: "", order: 3 },
+        bm_16: { categoryId: "cat_trv_top", title: "Maps", url: "https://maps.google.com/", customIcon: "", order: 4 },
+
+        bm_17: { categoryId: "cat_edu", title: "Etutor", url: "https://www.etutor.pl/profil", customIcon: "", order: 1 },
+        bm_18: { categoryId: "cat_edu", title: "Geography", url: "https://www.geoguessr.com/quiz/seterra", customIcon: "", order: 2 },
+        bm_19: { categoryId: "cat_edu", title: "Open University", url: "https://msds.open.ac.uk/students/", customIcon: "", order: 3 },
+        bm_20: { categoryId: "cat_edu", title: "Spanish Dictionary", url: "https://www.spanishdict.com/", customIcon: "", order: 4 },
+        bm_21: { categoryId: "cat_edu", title: "Spanish - FlashCards", url: "https://ilillill.github.io/flash/", customIcon: "", order: 5 },
+        bm_22: { categoryId: "cat_edu", title: "Spanish - Grammapedia", url: "https://ilillill.github.io/grammapedia/", customIcon: "", order: 6 }
+      }
+    };
+
+    let db = null;
+    let rootRef = null;
+    let firebaseReady = false;
     let state = {
-      categories: {},
-      bookmarks: {}
+      categories: seedData.categories,
+      bookmarks: seedData.bookmarks
     };
     let editMode = false;
     let openAccordionIds = new Set();
 
-    // Bootstrap Modals & Tooltips
     const bookmarkModal = new bootstrap.Modal(document.getElementById("bookmarkModal"));
     const categoriesModal = new bootstrap.Modal(document.getElementById("categoriesModal"));
     document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el));
 
-    // Helper: Resize uploaded image to lightweight 64x64 transparent PNG Data URL for Firebase RTDB
+    function setSyncStatus(mode, text) {
+      const el = document.getElementById("sync-status");
+      if (!el) return;
+      el.title = text;
+      if (mode === "live") {
+        el.style.color = "#198754";
+        el.textContent = "●";
+      } else if (mode === "local") {
+        el.style.color = "#d97706";
+        el.textContent = "◐";
+      } else {
+        el.style.color = "#dc3545";
+        el.textContent = "○";
+      }
+    }
+
+    function applyState(nextData, saveCache = false) {
+      state.categories = nextData.categories || {};
+      state.bookmarks = nextData.bookmarks || {};
+      if (saveCache) {
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify({
+            categories: state.categories,
+            bookmarks: state.bookmarks
+          }));
+        } catch {}
+      }
+      document.getElementById("loading-indicator").style.display = "none";
+      renderDashboard();
+      renderManageCategoriesLists();
+      renderPrintTable();
+    }
+
+    // Load cached or default data immediately so it never stays stuck on a spinner
+    try {
+      const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+      if (cached && cached.categories) {
+        applyState(cached, false);
+        setSyncStatus("local", "Loaded local cache — connecting to Firebase...");
+      } else {
+        applyState(seedData, false);
+        setSyncStatus("local", "Loaded default view — connecting to Firebase...");
+      }
+    } catch {
+      applyState(seedData, false);
+    }
+
+    // Connect Firebase RTDB with timeout & error fallback
+    const fallbackTimer = setTimeout(() => {
+      if (!firebaseReady) {
+        document.getElementById("loading-indicator").style.display = "none";
+        setSyncStatus("local", "Firebase slow or blocked — using local storage fallback");
+      }
+    }, 3500);
+
+    try {
+      const app = initializeApp(firebaseConfig);
+      db = getDatabase(app);
+      rootRef = ref(db, "bookmarksApp");
+
+      onValue(
+        rootRef,
+        (snapshot) => {
+          clearTimeout(fallbackTimer);
+          firebaseReady = true;
+          setSyncStatus("live", "Connected to Firebase Realtime Database");
+          const data = snapshot.val();
+          if (!data || !data.categories) {
+            set(rootRef, seedData).catch(() => {});
+            applyState(seedData, true);
+            return;
+          }
+          applyState(data, true);
+        },
+        (error) => {
+          clearTimeout(fallbackTimer);
+          console.error("Firebase read error:", error);
+          setSyncStatus("offline", `Firebase error (${error.code || "permission/network"}) — saving locally`);
+          document.getElementById("loading-indicator").style.display = "none";
+        }
+      );
+    } catch (err) {
+      clearTimeout(fallbackTimer);
+      console.error("Firebase init error:", err);
+      setSyncStatus("offline", "Firebase init failed — saving locally");
+      document.getElementById("loading-indicator").style.display = "none";
+    }
+
+    async function persistFullState(newState) {
+      applyState(newState, true);
+      if (db && rootRef && firebaseReady) {
+        try {
+          await set(rootRef, {
+            categories: newState.categories,
+            bookmarks: newState.bookmarks
+          });
+          setSyncStatus("live", "Synced with Firebase");
+        } catch (err) {
+          console.error("Firebase write error:", err);
+          setSyncStatus("offline", "Saved locally (Firebase write blocked)");
+        }
+      }
+    }
+
     function processUploadedIcon(file, callback) {
       const reader = new FileReader();
       reader.onload = (e) => {
@@ -550,7 +696,6 @@
       reader.readAsDataURL(file);
     }
 
-    // Helper: Render icon HTML (custom image URL/base64, emoji, or auto favicon)
     function renderIconHTML(customIcon, url, fallbackEmoji = "🌐") {
       const val = (customIcon || "").trim();
       if (val) {
@@ -581,43 +726,375 @@
       return String(str || "").replace(/"/g, "&quot;");
     }
 
-    // Seed initial layout if database node is brand new
-    async function seedInitialDataIfEmpty() {
-      const seedData = {
-        categories: {
-          cat_ai: { name: "AI & Tasks", icon: "🧙‍♂️", type: "pinned", order: 1 },
-          cat_ent_top: { name: "Entertainment", icon: "🎮", type: "pinned", order: 2 },
-          cat_off_top: { name: "Office", icon: "✋", type: "pinned", order: 3 },
-          cat_trv_top: { name: "Travel", icon: "🗺️", type: "pinned", order: 4 },
-          cat_edu: { name: "Education", icon: "🇪🇸", type: "accordion", order: 5 },
-          cat_ent_acc: { name: "Entertainment", icon: "🐸", type: "accordion", order: 6 },
-          cat_off_acc: { name: "Office", icon: "🪶", type: "accordion", order: 7 },
-          cat_oli: { name: "Oliver", icon: "🦖", type: "accordion", order: 8 },
-          cat_trv_acc: { name: "Travel", icon: "🌀", type: "accordion", order: 9 }
-        },
-        bookmarks: {
-          bm_1: { categoryId: "cat_ai", title: "Daily Tasks", url: "https://ilillill.github.io/", customIcon: "", order: 1 },
-          bm_2: { categoryId: "cat_ai", title: "Gemini", url: "https://gemini.google.com/", customIcon: "", order: 2 },
-          bm_3: { categoryId: "cat_ai", title: "GPT", url: "https://chatgpt.com/", customIcon: "", order: 3 },
-          bm_4: { categoryId: "cat_ai", title: "Images Flow", url: "https://labs.google/fx/tools/flow", customIcon: "", order: 4 },
+    function getSortedCategories(type = null) {
+      return Object.entries(state.categories)
+        .map(([id, cat]) => ({ id, ...cat }))
+        .filter(cat => !type || cat.type === type)
+        .sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.name.localeCompare(b.name));
+    }
 
-          bm_5: { categoryId: "cat_ent_top", title: "Games Amazon", url: "https://gaming.amazon.com/home", customIcon: "", order: 1 },
-          bm_6: { categoryId: "cat_ent_top", title: "Games Epic", url: "https://store.epicgames.com/en-US/", customIcon: "", order: 2 },
-          bm_7: { categoryId: "cat_ent_top", title: "Video Disney", url: "https://www.disneyplus.com/", customIcon: "", order: 3 },
-          bm_8: { categoryId: "cat_ent_top", title: "Video YouTube", url: "https://www.youtube.com/", customIcon: "", order: 4 },
+    function getBookmarksForCategory(categoryId) {
+      return Object.entries(state.bookmarks)
+        .map(([id, bm]) => ({ id, ...bm }))
+        .filter(bm => bm.categoryId === categoryId)
+        .sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.title.localeCompare(b.title));
+    }
 
-          bm_9: { categoryId: "cat_off_top", title: "Drive", url: "https://drive.google.com/", customIcon: "", order: 1 },
-          bm_10: { categoryId: "cat_off_top", title: "GitHub", url: "https://github.com/", customIcon: "", order: 2 },
-          bm_11: { categoryId: "cat_off_top", title: "Home", url: "https://home.google.com/", customIcon: "", order: 3 },
-          bm_12: { categoryId: "cat_off_top", title: "SpanishDict", url: "https://www.spanishdict.com/", customIcon: "", order: 4 },
+    function renderBookmarkItem(bm) {
+      const iconHtml = renderIconHTML(bm.customIcon, bm.url);
+      return `
+        <div class="bm-row">
+          <a class="bm-link" href="${escapeAttr(bm.url)}" target="_blank" rel="noopener noreferrer">
+            <span class="bm-icon-wrap">${iconHtml}</span>
+            <span class="bm-colon">:</span>
+            <span class="bm-title">${escapeHTML(bm.title)}</span>
+          </a>
+          <div class="bm-actions">
+            <button class="btn btn-outline-secondary btn-icon-xs" onclick="window.openEditBookmark('${bm.id}')" title="Edit">
+              <i class="bi bi-pencil"></i>
+            </button>
+            <button class="btn btn-outline-danger btn-icon-xs" onclick="window.deleteBookmark('${bm.id}')" title="Delete">
+              <i class="bi bi-trash"></i>
+            </button>
+          </div>
+        </div>
+      `;
+    }
 
-          bm_13: { categoryId: "cat_trv_top", title: "Buckie", url: "https://www.yr.no/", customIcon: "", order: 1 },
-          bm_14: { categoryId: "cat_trv_top", title: "Elgin", url: "https://www.yr.no/", customIcon: "", order: 2 },
-          bm_15: { categoryId: "cat_trv_top", title: "Huntly", url: "https://www.yr.no/", customIcon: "", order: 3 },
-          bm_16: { categoryId: "cat_trv_top", title: "Maps", url: "https://maps.google.com/", customIcon: "", order: 4 },
+    function renderDashboard() {
+      const pinnedContainer = document.getElementById("pinned-cards-container");
+      const pinnedCats = getSortedCategories("pinned");
 
-          bm_17: { categoryId: "cat_edu", title: "Etutor", url: "https://www.etutor.pl/profil", customIcon: "", order: 1 },
-          bm_18: { categoryId: "cat_edu", title: "Geography", url: "https://www.geoguessr.com/quiz/seterra", customIcon: "", order: 2 },
-          bm_19: { categoryId: "cat_edu", title: "Open University", url: "https://msds.open.ac.uk/students/", customIcon: "", order: 3 },
-          bm_20: { categoryId: "cat_edu", title: "Spanish Dictionary", url: "https://www.spanishdict.com/", customIcon: "", order: 4 },
-          bm_21: { categoryId: "cat_edu", title: "Spanish - FlashCards
+      pinnedContainer.innerHTML = pinnedCats.map(cat => {
+        const bms = getBookmarksForCategory(cat.id);
+        const rowsHtml = bms.length
+          ? bms.map(renderBookmarkItem).join("")
+          : `<div class="text-muted small text-center py-3">No bookmarks yet</div>`;
+
+        return `
+          <div class="pinned-card">
+            <div class="pinned-card-header">
+              <span class="cat-icon">${renderIconHTML(cat.icon, null, "📌")}</span>
+              <span>${escapeHTML(cat.name)}</span>
+            </div>
+            <div class="pinned-card-body">
+              ${rowsHtml}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const accContainer = document.getElementById("categories-accordion");
+      const accCats = getSortedCategories("accordion");
+
+      accContainer.innerHTML = accCats.map(cat => {
+        const bms = getBookmarksForCategory(cat.id);
+        const isOpen = openAccordionIds.has(cat.id);
+        const collapseId = `collapse-${cat.id}`;
+        const gridHtml = bms.length
+          ? `<div class="accordion-bm-grid">${bms.map(renderBookmarkItem).join("")}</div>`
+          : `<div class="text-muted small py-2 px-2">No bookmarks in this category yet.</div>`;
+
+        return `
+          <div class="accordion-item">
+            <h2 class="accordion-header">
+              <button class="accordion-button ${isOpen ? "" : "collapsed"}" type="button"
+                data-bs-toggle="collapse" data-bs-target="#${collapseId}"
+                aria-expanded="${isOpen}" aria-controls="${collapseId}">
+                <span class="cat-icon">${renderIconHTML(cat.icon, null, "📁")}</span>
+                <span>${escapeHTML(cat.name)}</span>
+              </button>
+            </h2>
+            <div id="${collapseId}" class="accordion-collapse collapse ${isOpen ? "show" : ""}" data-cat-id="${cat.id}">
+              <div class="accordion-body pt-2 pb-3">
+                ${gridHtml}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      accContainer.querySelectorAll(".accordion-collapse").forEach(el => {
+        el.addEventListener("shown.bs.collapse", () => openAccordionIds.add(el.dataset.catId));
+        el.addEventListener("hidden.bs.collapse", () => openAccordionIds.delete(el.dataset.catId));
+      });
+    }
+
+    function renderPrintTable() {
+      const allCats = [...getSortedCategories("pinned"), ...getSortedCategories("accordion")];
+      let rows = "";
+
+      allCats.forEach(cat => {
+        const bms = getBookmarksForCategory(cat.id);
+        if (!bms.length) return;
+        rows += `
+          <thead>
+            <tr>
+              <th colspan="2" class="cat-banner">${escapeHTML(cat.name)}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${bms.map(bm => `
+              <tr>
+                <td class="bm-name-col">${escapeHTML(bm.title)}</td>
+                <td class="bm-url-col"><a href="${escapeAttr(bm.url)}">${escapeHTML(bm.url)}</a></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        `;
+      });
+
+      document.getElementById("print-view").innerHTML = `<table class="print-table">${rows}</table>`;
+    }
+
+    function populateCategorySelect(selectedId = "") {
+      const select = document.getElementById("bm-category");
+      const pinned = getSortedCategories("pinned");
+      const acc = getSortedCategories("accordion");
+
+      let html = "";
+      if (pinned.length) {
+        html += `<optgroup label="Top Cards">`;
+        pinned.forEach(c => {
+          html += `<option value="${c.id}" ${c.id === selectedId ? "selected" : ""}>${escapeHTML(c.name)}</option>`;
+        });
+        html += `</optgroup>`;
+      }
+      if (acc.length) {
+        html += `<optgroup label="Collapsible Categories">`;
+        acc.forEach(c => {
+          html += `<option value="${c.id}" ${c.id === selectedId ? "selected" : ""}>${escapeHTML(c.name)}</option>`;
+        });
+        html += `</optgroup>`;
+      }
+      select.innerHTML = html;
+    }
+
+    document.getElementById("btn-add-bm").addEventListener("click", () => {
+      document.getElementById("bookmarkModalTitle").textContent = "Add Bookmark";
+      document.getElementById("bm-id").value = "";
+      document.getElementById("bookmarkForm").reset();
+      document.getElementById("bm-icon-preview").innerHTML = "🌐";
+      populateCategorySelect();
+      bookmarkModal.show();
+    });
+
+    document.getElementById("btn-manage-cats").addEventListener("click", () => {
+      resetCategoryForm();
+      categoriesModal.show();
+    });
+
+    document.getElementById("btn-edit-mode").addEventListener("click", (e) => {
+      editMode = !editMode;
+      document.body.classList.toggle("edit-mode", editMode);
+      e.currentTarget.classList.toggle("active", editMode);
+    });
+
+    document.getElementById("btn-print").addEventListener("click", () => {
+      renderPrintTable();
+      window.print();
+    });
+
+    function updateBmIconPreview() {
+      const customVal = document.getElementById("bm-custom-icon").value;
+      const urlVal = document.getElementById("bm-url").value;
+      document.getElementById("bm-icon-preview").innerHTML = renderIconHTML(customVal, urlVal, "🌐");
+    }
+
+    document.getElementById("bm-custom-icon").addEventListener("input", updateBmIconPreview);
+    document.getElementById("bm-url").addEventListener("input", updateBmIconPreview);
+    document.getElementById("bm-clear-icon").addEventListener("click", () => {
+      document.getElementById("bm-custom-icon").value = "";
+      updateBmIconPreview();
+    });
+
+    document.getElementById("bm-icon-file").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      processUploadedIcon(file, (dataUrl) => {
+        document.getElementById("bm-custom-icon").value = dataUrl;
+        updateBmIconPreview();
+      });
+    });
+
+    document.getElementById("bookmarkForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("bm-id").value;
+      const categoryId = document.getElementById("bm-category").value;
+      const title = document.getElementById("bm-title").value.trim();
+      let url = document.getElementById("bm-url").value.trim();
+      if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+      const customIcon = document.getElementById("bm-custom-icon").value.trim();
+
+      const nextBookmarks = { ...state.bookmarks };
+      if (id && nextBookmarks[id]) {
+        nextBookmarks[id] = { ...nextBookmarks[id], categoryId, title, url, customIcon };
+      } else {
+        const newId = "bm_" + Date.now();
+        const existingCount = getBookmarksForCategory(categoryId).length;
+        nextBookmarks[newId] = { categoryId, title, url, customIcon, order: existingCount + 1 };
+      }
+
+      await persistFullState({ categories: state.categories, bookmarks: nextBookmarks });
+      bookmarkModal.hide();
+    });
+
+    window.openEditBookmark = (id) => {
+      const bm = state.bookmarks[id];
+      if (!bm) return;
+      document.getElementById("bookmarkModalTitle").textContent = "Edit Bookmark";
+      document.getElementById("bm-id").value = id;
+      populateCategorySelect(bm.categoryId);
+      document.getElementById("bm-title").value = bm.title;
+      document.getElementById("bm-url").value = bm.url;
+      document.getElementById("bm-custom-icon").value = bm.customIcon || "";
+      updateBmIconPreview();
+      bookmarkModal.show();
+    };
+
+    window.deleteBookmark = async (id) => {
+      const bm = state.bookmarks[id];
+      if (!bm) return;
+      if (confirm(`Delete bookmark "${bm.title}"?`)) {
+        const nextBookmarks = { ...state.bookmarks };
+        delete nextBookmarks[id];
+        await persistFullState({ categories: state.categories, bookmarks: nextBookmarks });
+      }
+    };
+
+    document.getElementById("cat-icon").addEventListener("input", (e) => {
+      document.getElementById("cat-icon-preview").innerHTML = renderIconHTML(e.target.value, null, "📁");
+    });
+
+    document.getElementById("cat-icon-file").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      processUploadedIcon(file, (dataUrl) => {
+        document.getElementById("cat-icon").value = dataUrl;
+        document.getElementById("cat-icon-preview").innerHTML = renderIconHTML(dataUrl, null, "📁");
+      });
+    });
+
+    function resetCategoryForm() {
+      document.getElementById("categoryForm").reset();
+      document.getElementById("cat-id").value = "";
+      document.getElementById("cat-icon-preview").innerHTML = "📁";
+      document.getElementById("cat-submit-btn").textContent = "Add";
+      document.getElementById("cat-cancel-edit").classList.add("d-none");
+    }
+
+    document.getElementById("cat-cancel-edit").addEventListener("click", resetCategoryForm);
+
+    document.getElementById("categoryForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("cat-id").value;
+      const name = document.getElementById("cat-name").value.trim();
+      const icon = document.getElementById("cat-icon").value.trim() || "📁";
+      const type = document.getElementById("cat-type").value;
+
+      const nextCategories = { ...state.categories };
+      if (id && nextCategories[id]) {
+        nextCategories[id] = { ...nextCategories[id], name, icon, type };
+      } else {
+        const newId = "cat_" + Date.now();
+        const order = Object.keys(nextCategories).length + 1;
+        nextCategories[newId] = { name, icon, type, order };
+      }
+
+      await persistFullState({ categories: nextCategories, bookmarks: state.bookmarks });
+      resetCategoryForm();
+    });
+
+    function renderManageCategoriesLists() {
+      const renderList = (cats, containerId) => {
+        const container = document.getElementById(containerId);
+        if (!cats.length) {
+          container.innerHTML = `<div class="list-group-item text-muted small">No categories in this section.</div>`;
+          return;
+        }
+        container.innerHTML = cats.map((cat, idx) => {
+          const count = getBookmarksForCategory(cat.id).length;
+          return `
+            <div class="list-group-item d-flex align-items-center justify-content-between py-2">
+              <div class="d-flex align-items-center gap-2">
+                <span class="cat-icon">${renderIconHTML(cat.icon, null, "📁")}</span>
+                <span class="fw-semibold">${escapeHTML(cat.name)}</span>
+                <span class="badge bg-light text-secondary border">${count}</span>
+              </div>
+              <div class="d-flex align-items-center gap-1">
+                <button class="btn btn-sm btn-outline-secondary" ${idx === 0 ? "disabled" : ""}
+                  onclick="window.moveCategory('${cat.id}', '${cat.type}', -1)" title="Move Up">
+                  <i class="bi bi-arrow-up"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-secondary" ${idx === cats.length - 1 ? "disabled" : ""}
+                  onclick="window.moveCategory('${cat.id}', '${cat.type}', 1)" title="Move Down">
+                  <i class="bi bi-arrow-down"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-primary" onclick="window.editCategory('${cat.id}')" title="Edit">
+                  <i class="bi bi-pencil"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-danger" onclick="window.deleteCategory('${cat.id}')" title="Delete">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      };
+
+      renderList(getSortedCategories("pinned"), "manage-pinned-list");
+      renderList(getSortedCategories("accordion"), "manage-accordion-list");
+    }
+
+    window.editCategory = (id) => {
+      const cat = state.categories[id];
+      if (!cat) return;
+      document.getElementById("cat-id").value = id;
+      document.getElementById("cat-name").value = cat.name;
+      document.getElementById("cat-icon").value = cat.icon || "";
+      document.getElementById("cat-icon-preview").innerHTML = renderIconHTML(cat.icon, null, "📁");
+      document.getElementById("cat-type").value = cat.type || "accordion";
+      document.getElementById("cat-submit-btn").textContent = "Update";
+      document.getElementById("cat-cancel-edit").classList.remove("d-none");
+    };
+
+    window.moveCategory = async (id, type, direction) => {
+      const list = getSortedCategories(type);
+      const index = list.findIndex(c => c.id === id);
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= list.length) return;
+
+      const nextCategories = { ...state.categories };
+      list.forEach((cat, idx) => {
+        nextCategories[cat.id] = { ...nextCategories[cat.id], order: idx + 1 };
+      });
+      nextCategories[list[index].id].order = targetIndex + 1;
+      nextCategories[list[targetIndex].id].order = index + 1;
+
+      await persistFullState({ categories: nextCategories, bookmarks: state.bookmarks });
+    };
+
+    window.deleteCategory = async (id) => {
+      const cat = state.categories[id];
+      if (!cat) return;
+      const bms = getBookmarksForCategory(id);
+      const msg = bms.length
+        ? `Delete "${cat.name}" and its ${bms.length} bookmark(s)?`
+        : `Delete empty category "${cat.name}"?`;
+      if (!confirm(msg)) return;
+
+      const nextCategories = { ...state.categories };
+      delete nextCategories[id];
+
+      const nextBookmarks = { ...state.bookmarks };
+      Object.keys(nextBookmarks).forEach(bmId => {
+        if (nextBookmarks[bmId].categoryId === id) {
+          delete nextBookmarks[bmId];
+        }
+      });
+
+      await persistFullState({ categories: nextCategories, bookmarks: nextBookmarks });
+    };
+  </script>
+</body>
+</html>
