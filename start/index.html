@@ -14,7 +14,6 @@
       --card-header-bg: #f6f7f9;
       --text-main: #1f2328;
       --text-muted: #656d76;
-      --accent-border: #b6d4fe;
       --shadow-sm: 0 2px 6px rgba(16, 24, 40, 0.04);
       --shadow-md: 0 5px 14px rgba(16, 24, 40, 0.07);
     }
@@ -26,14 +25,13 @@
     body {
       background-color: var(--bg-page);
       color: var(--text-main);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: "Segoe UI", Inter, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
       padding-bottom: 72px;
       margin: 0;
     }
 
-    /* Slightly narrower main page with slightly tighter outer padding */
     .main-container {
       max-width: 1240px;
       margin: 0 auto;
@@ -79,9 +77,9 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 7px;
+      gap: 8px;
       font-weight: 600;
-      font-size: 0.94rem;
+      font-size: 0.96rem;
       line-height: 1.25;
       border-bottom: 1px solid #f0f2f5;
     }
@@ -90,7 +88,7 @@
       padding: 7px 10px 8px;
       display: flex;
       flex-direction: column;
-      gap: 1px;
+      gap: 2px;
       flex: 1;
     }
 
@@ -111,13 +109,12 @@
     .bm-link {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 8px;
       text-decoration: none;
       color: var(--text-main);
-      font-size: 0.85rem;
-      font-weight: 450;
-      line-height: 1.25;
-      letter-spacing: -0.005em;
+      font-size: 0.9rem;
+      font-weight: 400;
+      line-height: 1.3;
       flex: 1;
       min-width: 0;
     }
@@ -126,27 +123,28 @@
       color: #0d6efd;
     }
 
+    /* Larger Web Bookmark Icons */
     .bm-icon-wrap {
-      width: 17px;
-      height: 17px;
+      width: 24px;
+      height: 24px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      font-size: 14px;
+      font-size: 19px;
       line-height: 1;
     }
 
     .bm-icon-wrap img {
-      width: 15px;
-      height: 15px;
+      width: 22px;
+      height: 22px;
       object-fit: contain;
-      border-radius: 2px;
+      border-radius: 3px;
     }
 
     .bm-colon {
-      color: #8c959f;
-      font-weight: 500;
+      color: #656d76;
+      font-weight: 400;
       margin-left: -2px;
       margin-right: -1px;
       user-select: none;
@@ -158,65 +156,81 @@
       text-overflow: ellipsis;
     }
 
-    /* Category Icon */
+    /* Category Icon (Pinned Header) */
     .cat-icon {
-      width: 22px;
-      height: 22px;
+      width: 24px;
+      height: 24px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 18px;
+      font-size: 20px;
       line-height: 1;
       flex-shrink: 0;
     }
 
     .cat-icon img {
-      width: 20px;
-      height: 20px;
+      width: 22px;
+      height: 22px;
       object-fit: contain;
       border-radius: 3px;
     }
 
-    /* Bootstrap Accordion Customization */
+    /* Larger Accordion Category Icons */
+    .acc-icon {
+      width: 32px;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .acc-icon img {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+      border-radius: 4px;
+    }
+
+    /* Pure-White Bootstrap Accordion with No Header Background Tint */
     .custom-accordion .accordion-item {
       border: 1px solid var(--card-border);
       border-radius: 9px !important;
       margin-bottom: 9px;
       box-shadow: var(--shadow-sm);
       overflow: hidden;
-      background: #ffffff;
-    }
-
-    .custom-accordion .accordion-button {
       background-color: #ffffff;
-      color: var(--text-main);
-      font-weight: 600;
-      font-size: 0.95rem;
-      line-height: 1.25;
-      padding: 10px 14px;
-      gap: 9px;
-      box-shadow: none !important;
     }
 
+    .custom-accordion .accordion-header {
+      background-color: #ffffff;
+    }
+
+    .custom-accordion .accordion-button,
     .custom-accordion .accordion-button:not(.collapsed) {
-      background-color: #f8fbff;
-      color: #0a58ca;
-      border-bottom: 1px solid var(--accent-border);
+      background-color: #ffffff !important;
+      color: var(--text-main) !important;
+      font-weight: 600;
+      font-size: 0.98rem;
+      line-height: 1.25;
+      padding: 10px 16px;
+      gap: 12px;
+      box-shadow: none !important;
+      border: none !important;
     }
 
-    .custom-accordion .accordion-item:has(.accordion-button:not(.collapsed)) {
-      border-color: var(--accent-border);
-      box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.12);
-    }
-
+    .custom-accordion .accordion-collapse,
     .custom-accordion .accordion-body {
-      padding: 8px 12px 10px;
+      background-color: #ffffff !important;
+      padding: 8px 14px 12px;
     }
 
     .accordion-bm-grid {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 4px 18px;
+      gap: 5px 18px;
     }
 
     @media (min-width: 640px) {
@@ -620,7 +634,6 @@
       renderPrintTable();
     }
 
-    // Load cached or default data immediately for instant first paint
     try {
       const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
       if (cached && cached.categories) {
@@ -720,7 +733,7 @@
       reader.readAsDataURL(file);
     }
 
-    function renderIconHTML(customIcon, url, fallbackEmoji = "🌐") {
+    function renderIconHTML(customIcon, url, fallbackEmoji = "🌐", imgSize = 64) {
       const val = (customIcon || "").trim();
       if (val) {
         if (val.startsWith("http://") || val.startsWith("https://") || val.startsWith("data:image/")) {
@@ -731,7 +744,7 @@
       if (url) {
         try {
           const domain = new URL(url).hostname;
-          const faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
+          const faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=${imgSize}`;
           return `<img src="${faviconUrl}" alt="" onerror="this.replaceWith(document.createTextNode('🌐'))">`;
         } catch {
           return "🌐";
@@ -765,7 +778,7 @@
     }
 
     function renderBookmarkItem(bm) {
-      const iconHtml = renderIconHTML(bm.customIcon, bm.url);
+      const iconHtml = renderIconHTML(bm.customIcon, bm.url, "🌐", 64);
       return `
         <div class="bm-row">
           <a class="bm-link" href="${escapeAttr(bm.url)}" target="_blank" rel="noopener noreferrer">
@@ -825,7 +838,7 @@
               <button class="accordion-button ${isOpen ? "" : "collapsed"}" type="button"
                 data-bs-toggle="collapse" data-bs-target="#${collapseId}"
                 aria-expanded="${isOpen}" aria-controls="${collapseId}">
-                <span class="cat-icon">${renderIconHTML(cat.icon, null, "📁")}</span>
+                <span class="acc-icon">${renderIconHTML(cat.icon, null, "📁")}</span>
                 <span>${escapeHTML(cat.name)}</span>
               </button>
             </h2>
