@@ -18,7 +18,7 @@
       --shadow-md: 0 5px 14px rgba(16, 24, 40, 0.07);
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
     }
 
@@ -62,7 +62,7 @@
       border-radius: 10px;
       box-shadow: var(--shadow-sm);
       overflow: hidden;
-      transition: box-shadow 0.15s ease;
+      transition: box-shadow 0.15s ease, border-color 0.15s ease;
       display: flex;
       flex-direction: column;
     }
@@ -71,17 +71,32 @@
       box-shadow: var(--shadow-md);
     }
 
+    .pinned-card.drag-over-zone,
+    .accordion-item.drag-over-zone {
+      border-color: #0d6efd !important;
+      box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.18);
+    }
+
     .pinned-card-header {
       background: var(--card-header-bg);
-      padding: 8px 12px;
+      padding: 8px 10px 8px 12px;
       display: flex;
       align-items: center;
-      justify-content: center;
+      justify-content: space-between;
       gap: 8px;
       font-weight: 600;
       font-size: 0.96rem;
       line-height: 1.25;
       border-bottom: 1px solid #f0f2f5;
+    }
+
+    .pinned-card-title {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 0;
     }
 
     .pinned-card-body {
@@ -90,6 +105,27 @@
       flex-direction: column;
       gap: 2px;
       flex: 1;
+      min-height: 44px;
+    }
+
+    .cat-sort-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 5px;
+      padding: 2px 5px;
+      font-size: 0.72rem;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .cat-sort-btn:hover {
+      background: #e9edf3;
+      color: var(--text-main);
     }
 
     /* Bookmark Item Row */
@@ -99,11 +135,39 @@
       justify-content: space-between;
       border-radius: 6px;
       padding: 4px 6px;
-      transition: background-color 0.12s ease;
+      transition: background-color 0.12s ease, opacity 0.12s ease;
+      position: relative;
     }
 
     .bm-row:hover {
       background-color: #f5f7fa;
+    }
+
+    .bm-row.dragging {
+      opacity: 0.4;
+    }
+
+    .bm-row.drag-over-top {
+      box-shadow: inset 0 2px 0 #0d6efd;
+    }
+
+    .bm-row.drag-over-bottom {
+      box-shadow: inset 0 -2px 0 #0d6efd;
+    }
+
+    .drag-handle {
+      color: #adb5bd;
+      cursor: grab;
+      font-size: 0.78rem;
+      padding: 0 3px 0 0;
+      display: inline-flex;
+      align-items: center;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .drag-handle:active {
+      cursor: grabbing;
     }
 
     .bm-link {
@@ -206,6 +270,8 @@
 
     .custom-accordion .accordion-header {
       background-color: #ffffff;
+      display: flex;
+      align-items: center;
     }
 
     .custom-accordion .accordion-button,
@@ -215,16 +281,24 @@
       font-weight: 600;
       font-size: 0.98rem;
       line-height: 1.25;
-      padding: 10px 16px;
+      padding: 10px 12px 10px 16px;
       gap: 12px;
       box-shadow: none !important;
       border: none !important;
+      flex: 1;
+    }
+
+    .acc-header-sort {
+      margin-right: 10px;
+      padding: 4px 7px;
+      font-size: 0.72rem;
     }
 
     .custom-accordion .accordion-collapse,
     .custom-accordion .accordion-body {
       background-color: #ffffff !important;
       padding: 8px 14px 12px;
+      min-height: 48px;
     }
 
     .accordion-bm-grid {
@@ -312,48 +386,44 @@
       user-select: none;
     }
 
-    /* Print View Styling */
+    /* Minimalistic Print View */
     #print-view {
       display: none;
-      max-width: 1100px;
+      max-width: 960px;
       margin: 0 auto;
-      padding: 12px;
+      padding: 20px 24px;
+      color: #111111;
+      font-size: 0.85rem;
+      line-height: 1.5;
     }
 
-    .print-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.88rem;
+    .print-cat-section {
+      margin-bottom: 18px;
     }
 
-    .print-table th.cat-banner {
-      text-align: center;
-      font-size: 1.45rem;
+    .print-cat-heading {
+      font-size: 1rem;
       font-weight: 700;
-      padding: 14px 8px 8px;
-      background: #ffffff;
-      border-bottom: 1px solid #dee2e6;
-      color: #1f2328;
+      margin: 0 0 6px 0;
+      padding-bottom: 3px;
+      border-bottom: 1px solid #cccccc;
     }
 
-    .print-table td {
-      padding: 6px 10px;
-      border-bottom: 1px solid #eceef2;
-      vertical-align: middle;
+    .print-item {
+      display: flex;
+      gap: 10px;
+      padding: 2px 0;
+      align-items: baseline;
     }
 
-    .print-table tr:nth-child(even) td {
-      background-color: #f8f9fa;
+    .print-item-name {
+      font-weight: 600;
+      min-width: 180px;
+      flex-shrink: 0;
     }
 
-    .print-table td.bm-name-col {
-      font-weight: 700;
-      width: 28%;
-      color: #1f2328;
-    }
-
-    .print-table td.bm-url-col a {
-      color: #0d6efd;
+    .print-item-url {
+      color: #222222;
       text-decoration: none;
       word-break: break-all;
     }
@@ -406,7 +476,7 @@
     <div class="accordion custom-accordion" id="categories-accordion"></div>
   </div>
 
-  <!-- Dedicated Print View -->
+  <!-- Minimalistic Print View -->
   <div id="print-view"></div>
 
   <!-- Compact Floating Bottom Action Bar -->
@@ -417,7 +487,7 @@
     <button class="dock-btn" id="btn-manage-cats" title="Manage Categories" data-bs-toggle="tooltip">
       <i class="bi bi-tag"></i>
     </button>
-    <button class="dock-btn" id="btn-edit-mode" title="Toggle Edit Mode" data-bs-toggle="tooltip">
+    <button class="dock-btn" id="btn-edit-mode" title="Toggle Edit & Drag Mode" data-bs-toggle="tooltip">
       <i class="bi bi-pencil"></i>
     </button>
     <button class="dock-btn" id="btn-print" title="Print Bookmarks" data-bs-toggle="tooltip">
@@ -596,6 +666,7 @@
     };
     let editMode = false;
     let activeAccordionId = null;
+    let draggedBookmarkId = null;
 
     const bookmarkModal = new bootstrap.Modal(document.getElementById("bookmarkModal"));
     const categoriesModal = new bootstrap.Modal(document.getElementById("categoriesModal"));
@@ -631,7 +702,7 @@
       document.getElementById("loading-indicator").style.display = "none";
       renderDashboard();
       renderManageCategoriesLists();
-      renderPrintTable();
+      renderPrintView();
     }
 
     try {
@@ -777,10 +848,21 @@
         .sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.title.localeCompare(b.title));
     }
 
+    window.sortCategoryBookmarks = async (categoryId) => {
+      const bms = getBookmarksForCategory(categoryId)
+        .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }));
+      const nextBookmarks = { ...state.bookmarks };
+      bms.forEach((bm, idx) => {
+        nextBookmarks[bm.id] = { ...nextBookmarks[bm.id], order: idx + 1 };
+      });
+      await persistFullState({ categories: state.categories, bookmarks: nextBookmarks });
+    };
+
     function renderBookmarkItem(bm) {
       const iconHtml = renderIconHTML(bm.customIcon, bm.url, "🌐", 64);
       return `
-        <div class="bm-row">
+        <div class="bm-row" draggable="true" data-bm-id="${bm.id}" data-cat-id="${bm.categoryId}">
+          <span class="drag-handle" title="Drag to reorder or move category"><i class="bi bi-grip-vertical"></i></span>
           <a class="bm-link" href="${escapeAttr(bm.url)}" target="_blank" rel="noopener noreferrer">
             <span class="bm-icon-wrap">${iconHtml}</span>
             <span class="bm-colon">:</span>
@@ -798,6 +880,117 @@
       `;
     }
 
+    function clearDragIndicators() {
+      document.querySelectorAll(".drag-over-top, .drag-over-bottom, .drag-over-zone, .dragging").forEach(el => {
+        el.classList.remove("drag-over-top", "drag-over-bottom", "drag-over-zone", "dragging");
+      });
+    }
+
+    async function moveBookmarkToPosition(bmId, targetCategoryId, targetBmId = null, placeAfter = false) {
+      const bm = state.bookmarks[bmId];
+      if (!bm) return;
+
+      const nextBookmarks = { ...state.bookmarks };
+      const sourceCatId = bm.categoryId;
+
+      // Build ordered list for target category (excluding dragged item)
+      let targetList = getBookmarksForCategory(targetCategoryId).filter(item => item.id !== bmId);
+
+      if (targetBmId) {
+        const idx = targetList.findIndex(item => item.id === targetBmId);
+        if (idx === -1) {
+          targetList.push({ ...bm, categoryId: targetCategoryId });
+        } else {
+          targetList.splice(placeAfter ? idx + 1 : idx, 0, { ...bm, categoryId: targetCategoryId });
+        }
+      } else {
+        targetList.push({ ...bm, categoryId: targetCategoryId });
+      }
+
+      targetList.forEach((item, idx) => {
+        nextBookmarks[item.id] = {
+          ...nextBookmarks[item.id],
+          categoryId: targetCategoryId,
+          order: idx + 1
+        };
+      });
+
+      if (sourceCatId !== targetCategoryId) {
+        const sourceList = getBookmarksForCategory(sourceCatId).filter(item => item.id !== bmId);
+        sourceList.forEach((item, idx) => {
+          nextBookmarks[item.id] = { ...nextBookmarks[item.id], order: idx + 1 };
+        });
+      }
+
+      await persistFullState({ categories: state.categories, bookmarks: nextBookmarks });
+    }
+
+    function attachDragAndDropListeners() {
+      document.querySelectorAll(".bm-row").forEach(row => {
+        row.addEventListener("dragstart", (e) => {
+          draggedBookmarkId = row.dataset.bmId;
+          row.classList.add("dragging");
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", draggedBookmarkId);
+        });
+
+        row.addEventListener("dragend", () => {
+          draggedBookmarkId = null;
+          clearDragIndicators();
+        });
+
+        row.addEventListener("dragover", (e) => {
+          if (!draggedBookmarkId || draggedBookmarkId === row.dataset.bmId) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const rect = row.getBoundingClientRect();
+          const after = (e.clientY - rect.top) > rect.height / 2;
+          row.classList.toggle("drag-over-top", !after);
+          row.classList.toggle("drag-over-bottom", after);
+        });
+
+        row.addEventListener("dragleave", () => {
+          row.classList.remove("drag-over-top", "drag-over-bottom");
+        });
+
+        row.addEventListener("drop", async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const sourceId = draggedBookmarkId || e.dataTransfer.getData("text/plain");
+          const targetId = row.dataset.bmId;
+          const targetCatId = row.dataset.catId;
+          const rect = row.getBoundingClientRect();
+          const after = (e.clientY - rect.top) > rect.height / 2;
+          clearDragIndicators();
+          if (!sourceId || sourceId === targetId) return;
+          await moveBookmarkToPosition(sourceId, targetCatId, targetId, after);
+        });
+      });
+
+      document.querySelectorAll("[data-drop-cat-id]").forEach(zone => {
+        zone.addEventListener("dragover", (e) => {
+          if (!draggedBookmarkId) return;
+          e.preventDefault();
+          zone.classList.add("drag-over-zone");
+        });
+
+        zone.addEventListener("dragleave", (e) => {
+          if (!zone.contains(e.relatedTarget)) {
+            zone.classList.remove("drag-over-zone");
+          }
+        });
+
+        zone.addEventListener("drop", async (e) => {
+          e.preventDefault();
+          const sourceId = draggedBookmarkId || e.dataTransfer.getData("text/plain");
+          const targetCatId = zone.dataset.dropCatId;
+          clearDragIndicators();
+          if (!sourceId || !targetCatId) return;
+          await moveBookmarkToPosition(sourceId, targetCatId, null, true);
+        });
+      });
+    }
+
     function renderDashboard() {
       const pinnedContainer = document.getElementById("pinned-cards-container");
       const pinnedCats = getSortedCategories("pinned");
@@ -806,13 +999,18 @@
         const bms = getBookmarksForCategory(cat.id);
         const rowsHtml = bms.length
           ? bms.map(renderBookmarkItem).join("")
-          : `<div class="text-muted small text-center py-2">No bookmarks yet</div>`;
+          : `<div class="text-muted small text-center py-2">Drop bookmarks here</div>`;
 
         return `
-          <div class="pinned-card">
+          <div class="pinned-card" data-drop-cat-id="${cat.id}">
             <div class="pinned-card-header">
-              <span class="cat-icon">${renderIconHTML(cat.icon, null, "📌")}</span>
-              <span>${escapeHTML(cat.name)}</span>
+              <div class="pinned-card-title">
+                <span class="cat-icon">${renderIconHTML(cat.icon, null, "📌")}</span>
+                <span>${escapeHTML(cat.name)}</span>
+              </div>
+              <button type="button" class="cat-sort-btn" onclick="window.sortCategoryBookmarks('${cat.id}')" title="Sort A–Z">
+                <i class="bi bi-sort-alpha-down"></i>
+              </button>
             </div>
             <div class="pinned-card-body">
               ${rowsHtml}
@@ -830,16 +1028,19 @@
         const collapseId = `collapse-${cat.id}`;
         const gridHtml = bms.length
           ? `<div class="accordion-bm-grid">${bms.map(renderBookmarkItem).join("")}</div>`
-          : `<div class="text-muted small py-1 px-2">No bookmarks in this category yet.</div>`;
+          : `<div class="text-muted small py-1 px-2">No bookmarks in this category yet. Drop bookmarks here.</div>`;
 
         return `
-          <div class="accordion-item">
+          <div class="accordion-item" data-drop-cat-id="${cat.id}">
             <h2 class="accordion-header">
               <button class="accordion-button ${isOpen ? "" : "collapsed"}" type="button"
                 data-bs-toggle="collapse" data-bs-target="#${collapseId}"
                 aria-expanded="${isOpen}" aria-controls="${collapseId}">
                 <span class="acc-icon">${renderIconHTML(cat.icon, null, "📁")}</span>
                 <span>${escapeHTML(cat.name)}</span>
+              </button>
+              <button type="button" class="cat-sort-btn acc-header-sort" onclick="event.stopPropagation(); window.sortCategoryBookmarks('${cat.id}')" title="Sort A–Z">
+                <i class="bi bi-sort-alpha-down"></i>
               </button>
             </h2>
             <div id="${collapseId}" class="accordion-collapse collapse ${isOpen ? "show" : ""}"
@@ -862,33 +1063,32 @@
           }
         });
       });
+
+      attachDragAndDropListeners();
     }
 
-    function renderPrintTable() {
+    /* Minimalistic Print View: Category -> Bookmark Name + Link */
+    function renderPrintView() {
       const allCats = [...getSortedCategories("pinned"), ...getSortedCategories("accordion")];
-      let rows = "";
+      let html = "";
 
       allCats.forEach(cat => {
         const bms = getBookmarksForCategory(cat.id);
         if (!bms.length) return;
-        rows += `
-          <thead>
-            <tr>
-              <th colspan="2" class="cat-banner">${escapeHTML(cat.name)}</th>
-            </tr>
-          </thead>
-          <tbody>
+        html += `
+          <section class="print-cat-section">
+            <div class="print-cat-heading">${escapeHTML(cat.name)}</div>
             ${bms.map(bm => `
-              <tr>
-                <td class="bm-name-col">${escapeHTML(bm.title)}</td>
-                <td class="bm-url-col"><a href="${escapeAttr(bm.url)}">${escapeHTML(bm.url)}</a></td>
-              </tr>
+              <div class="print-item">
+                <span class="print-item-name">${escapeHTML(bm.title)}</span>
+                <a class="print-item-url" href="${escapeAttr(bm.url)}">${escapeHTML(bm.url)}</a>
+              </div>
             `).join("")}
-          </tbody>
+          </section>
         `;
       });
 
-      document.getElementById("print-view").innerHTML = `<table class="print-table">${rows}</table>`;
+      document.getElementById("print-view").innerHTML = html || "<p>No bookmarks to print.</p>";
     }
 
     function populateCategorySelect(selectedId = "") {
@@ -935,7 +1135,7 @@
     });
 
     document.getElementById("btn-print").addEventListener("click", () => {
-      renderPrintTable();
+      renderPrintView();
       window.print();
     });
 
