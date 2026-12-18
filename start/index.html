@@ -148,6 +148,19 @@
       background-color: #f5f7fa;
     }
 
+    body.edit-mode .bm-row {
+      cursor: grab;
+      user-select: none;
+    }
+
+    body.edit-mode .bm-row:active {
+      cursor: grabbing;
+    }
+
+    body.edit-mode .bm-link {
+      pointer-events: none;
+    }
+
     body.edit-mode .bm-row.dragging {
       opacity: 0.4;
     }
@@ -173,10 +186,6 @@
 
     body.edit-mode .drag-handle {
       display: inline-flex;
-    }
-
-    .drag-handle:active {
-      cursor: grabbing;
     }
 
     .bm-link {
@@ -703,7 +712,7 @@
       const clean = {};
       if (!rawBookmarks || typeof rawBookmarks !== "object") return clean;
       Object.entries(rawBookmarks).forEach(([id, bm]) => {
-        if (!bm || typeof bm !== "object") return;
+        if (!id || id === "undefined" || !bm || typeof bm !== "object") return;
         const title = String(bm.title || "").trim();
         const url = String(bm.url || "").trim();
         const categoryId = String(bm.categoryId || "").trim();
@@ -723,7 +732,7 @@
       const clean = {};
       if (!rawCategories || typeof rawCategories !== "object") return clean;
       Object.entries(rawCategories).forEach(([id, cat]) => {
-        if (!cat || typeof cat !== "object") return;
+        if (!id || id === "undefined" || !cat || typeof cat !== "object") return;
         const name = String(cat.name || "").trim();
         if (!name) return;
         clean[id] = {
@@ -860,7 +869,7 @@
       const val = (customIcon || "").trim();
       if (val) {
         if (val.startsWith("http://") || val.startsWith("https://") || val.startsWith("data:image/")) {
-          return `<img src="${escapeAttr(val)}" alt="" onerror="this.replaceWith(document.createTextNode('${fallbackEmoji}'))">`;
+          return `<img draggable="false" src="${escapeAttr(val)}" alt="" onerror="this.replaceWith(document.createTextNode('${fallbackEmoji}'))">`;
         }
         return escapeHTML(val);
       }
@@ -868,7 +877,7 @@
         try {
           const domain = new URL(url).hostname;
           const faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=${imgSize}`;
-          return `<img src="${faviconUrl}" alt="" onerror="this.replaceWith(document.createTextNode('🌐'))">`;
+          return `<img draggable="false" src="${faviconUrl}" alt="" onerror="this.replaceWith(document.createTextNode('🌐'))">`;
         } catch {
           return "🌐";
         }
@@ -915,7 +924,7 @@
       return `
         <div class="bm-row" draggable="${editMode ? "true" : "false"}" data-bm-id="${bm.id}" data-cat-id="${bm.categoryId}">
           <span class="drag-handle" title="Drag to reorder or move category"><i class="bi bi-grip-vertical"></i></span>
-          <a class="bm-link" href="${escapeAttr(bm.url)}" target="_blank" rel="noopener noreferrer">
+          <a class="bm-link" draggable="false" href="${escapeAttr(bm.url)}" target="_blank" rel="noopener noreferrer">
             <span class="bm-icon-wrap">${iconHtml}</span>
             <span class="bm-colon">:</span>
             <span class="bm-title">${escapeHTML(bm.title)}</span>
@@ -947,7 +956,7 @@
       const sourceCatId = bm.categoryId;
 
       const targetList = getBookmarksForCategory(targetCategoryId).filter(item => item.id !== bmId);
-      const movingItem = { ...nextBookmarks[bmId], categoryId: targetCategoryId };
+      const movingItem = { id: bmId, ...nextBookmarks[bmId], categoryId: targetCategoryId };
 
       if (targetBmId) {
         const idx = targetList.findIndex(item => item.id === targetBmId);
@@ -962,8 +971,10 @@
 
       targetList.forEach((item, idx) => {
         nextBookmarks[item.id] = {
-          ...nextBookmarks[item.id],
           categoryId: targetCategoryId,
+          title: item.title,
+          url: item.url,
+          customIcon: item.customIcon || "",
           order: idx + 1
         };
       });
@@ -971,7 +982,10 @@
       if (sourceCatId !== targetCategoryId) {
         const sourceList = getBookmarksForCategory(sourceCatId).filter(item => item.id !== bmId);
         sourceList.forEach((item, idx) => {
-          nextBookmarks[item.id] = { ...nextBookmarks[item.id], order: idx + 1 };
+          nextBookmarks[item.id] = {
+            ...nextBookmarks[item.id],
+            order: idx + 1
+          };
         });
       }
 
