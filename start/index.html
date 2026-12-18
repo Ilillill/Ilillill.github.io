@@ -108,7 +108,9 @@
       min-height: 44px;
     }
 
+    /* A-Z Sort button: visible ONLY in Edit Mode */
     .cat-sort-btn {
+      display: none;
       border: none;
       background: transparent;
       color: var(--text-muted);
@@ -117,10 +119,13 @@
       font-size: 0.72rem;
       line-height: 1;
       cursor: pointer;
-      display: inline-flex;
       align-items: center;
       gap: 2px;
       transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    body.edit-mode .cat-sort-btn {
+      display: inline-flex;
     }
 
     .cat-sort-btn:hover {
@@ -664,6 +669,7 @@
     let db = null;
     let rootRef = null;
     let firebaseReady = false;
+    let isPersisting = false;
     let state = {
       categories: seedData.categories,
       bookmarks: seedData.bookmarks
@@ -693,9 +699,46 @@
       }
     }
 
+    function sanitizeBookmarks(rawBookmarks) {
+      const clean = {};
+      if (!rawBookmarks || typeof rawBookmarks !== "object") return clean;
+      Object.entries(rawBookmarks).forEach(([id, bm]) => {
+        if (!bm || typeof bm !== "object") return;
+        const title = String(bm.title || "").trim();
+        const url = String(bm.url || "").trim();
+        const categoryId = String(bm.categoryId || "").trim();
+        if (!title || !url || !categoryId) return;
+        clean[id] = {
+          categoryId,
+          title,
+          url,
+          customIcon: String(bm.customIcon || "").trim(),
+          order: Number.isFinite(Number(bm.order)) ? Number(bm.order) : 999
+        };
+      });
+      return clean;
+    }
+
+    function sanitizeCategories(rawCategories) {
+      const clean = {};
+      if (!rawCategories || typeof rawCategories !== "object") return clean;
+      Object.entries(rawCategories).forEach(([id, cat]) => {
+        if (!cat || typeof cat !== "object") return;
+        const name = String(cat.name || "").trim();
+        if (!name) return;
+        clean[id] = {
+          name,
+          icon: String(cat.icon || "📁").trim() || "📁",
+          type: cat.type === "pinned" ? "pinned" : "accordion",
+          order: Number.isFinite(Number(cat.order)) ? Number(cat.order) : 999
+        };
+      });
+      return clean;
+    }
+
     function applyState(nextData, saveCache = false) {
-      state.categories = nextData.categories || {};
-      state.bookmarks = nextData.bookmarks || {};
+      state.categories = sanitizeCategories(nextData.categories);
+      state.bookmarks = sanitizeBookmarks(nextData.bookmarks);
       if (saveCache) {
         try {
           localStorage.setItem(CACHE_KEY, JSON.stringify({
@@ -742,6 +785,7 @@
             (snapshot) => {
               clearTimeout(fallbackTimer);
               firebaseReady = true;
+              if (isPersisting) return;
               setSyncStatus("live", "Connected to Firebase Realtime Database");
               const data = snapshot.val();
               if (!data || !data.categories) {
@@ -773,19 +817,22 @@
     }
 
     async function persistFullState(newState) {
-      applyState(newState, true);
+      const payload = {
+        categories: sanitizeCategories(newState.categories),
+        bookmarks: sanitizeBookmarks(newState.bookmarks)
+      };
+      isPersisting = true;
+      applyState(payload, true);
       if (db && rootRef && firebaseReady) {
         try {
-          await set(rootRef, {
-            categories: newState.categories,
-            bookmarks: newState.bookmarks
-          });
+          await set(rootRef, payload);
           setSyncStatus("live", "Synced with Firebase");
         } catch (err) {
           console.error("Firebase write error:", err);
           setSyncStatus("offline", "Saved locally (Firebase write blocked)");
         }
       }
+      setTimeout(() => { isPersisting = false; }, 150);
     }
 
     function processUploadedIcon(file, callback) {
@@ -849,7 +896,7 @@
     function getBookmarksForCategory(categoryId) {
       return Object.entries(state.bookmarks)
         .map(([id, bm]) => ({ id, ...bm }))
-        .filter(bm => bm.categoryId === categoryId)
+        .filter(bm => bm.categoryId === categoryId && bm.title && bm.url)
         .sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.title.localeCompare(b.title));
     }
 
@@ -894,22 +941,23 @@
     async function moveBookmarkToPosition(bmId, targetCategoryId, targetBmId = null, placeAfter = false) {
       if (!editMode) return;
       const bm = state.bookmarks[bmId];
-      if (!bm) return;
+      if (!bm || !bm.title || !bm.url) return;
 
-      const nextBookmarks = { ...state.bookmarks };
+      const nextBookmarks = sanitizeBookmarks(state.bookmarks);
       const sourceCatId = bm.categoryId;
 
-      let targetList = getBookmarksForCategory(targetCategoryId).filter(item => item.id !== bmId);
+      const targetList = getBookmarksForCategory(targetCategoryId).filter(item => item.id !== bmId);
+      const movingItem = { ...nextBookmarks[bmId], categoryId: targetCategoryId };
 
       if (targetBmId) {
         const idx = targetList.findIndex(item => item.id === targetBmId);
         if (idx === -1) {
-          targetList.push({ ...bm, categoryId: targetCategoryId });
+          targetList.push(movingItem);
         } else {
-          targetList.splice(placeAfter ? idx + 1 : idx, 0, { ...bm, categoryId: targetCategoryId });
+          targetList.splice(placeAfter ? idx + 1 : idx, 0, movingItem);
         }
       } else {
-        targetList.push({ ...bm, categoryId: targetCategoryId });
+        targetList.push(movingItem);
       }
 
       targetList.forEach((item, idx) => {
@@ -973,6 +1021,7 @@
           const targetCatId = row.dataset.catId;
           const rect = row.getBoundingClientRect();
           const after = (e.clientY - rect.top) > rect.height / 2;
+          draggedBookmarkId = null;
           clearDragIndicators();
           if (!sourceId || sourceId === targetId) return;
           await moveBookmarkToPosition(sourceId, targetCatId, targetId, after);
@@ -997,6 +1046,7 @@
           e.preventDefault();
           const sourceId = draggedBookmarkId || e.dataTransfer.getData("text/plain");
           const targetCatId = zone.dataset.dropCatId;
+          draggedBookmarkId = null;
           clearDragIndicators();
           if (!sourceId || !targetCatId) return;
           await moveBookmarkToPosition(sourceId, targetCatId, null, true);
