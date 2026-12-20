@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shared Calendar</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --past: #6c757d;
+      --today: #ffb703;
+      --upcoming: #198754;
+      --chip-blue-bg: #dbeafe;
+      --chip-blue-border: #1d4ed8;
+      --chip-pink-bg: #fce7f3;
+      --chip-pink-border: #2563eb;
+      --chip-amber-bg: #fef3c7;
+      --chip-amber-border: #d97706;
+      --chip-green-bg: #dcfce7;
+      --chip-green-border: #15803d;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .topbar {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 16px 20px 10px;
+      text-align: center;
+    }
+    .topbar h1 {
+      margin: 0;
+      font-size: 2rem;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+    .meta-line {
+      margin-top: 6px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .toolbar {
+      max-width: 1440px;
+      margin: 0 auto 14px;
+      padding: 0 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: center;
+    }
+    .toolbar select,
+    .toolbar input,
+    .toolbar button {
+      font: inherit;
+      font-size: 0.85rem;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: var(--text);
+    }
+    .toolbar button {
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .toolbar button.primary {
+      background: #198754;
+      border-color: #198754;
+      color: #fff;
+    }
+    .status {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .calendar-wrap {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 0 16px 48px;
+    }
+    .week-row {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .day-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .day-header {
+      border-radius: 8px;
+      padding: 7px 6px;
+      text-align: center;
+      color: #fff;
+      cursor: pointer;
+      user-select: none;
+      line-height: 1.25;
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+    .day-header:hover { filter: brightness(0.95); transform: translateY(-1px); }
+    .day-header.past { background: var(--past); }
+    .day-header.today { background: var(--today); color: #111827; font-weight: 600; }
+    .day-header.upcoming { background: var(--upcoming); }
+    .day-name { font-size: 0.92rem; font-weight: 500; }
+    .day-date { font-size: 0.78rem; opacity: 0.95; }
+
+    .event-chip {
+      width: 100%;
+      text-align: center;
+      font-size: 0.78rem;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 2px solid var(--chip-blue-border);
+      background: var(--chip-blue-bg);
+      color: #111827;
+      cursor: pointer;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .event-chip:hover { filter: brightness(0.96); }
+
+    .load-more-wrap {
+      text-align: center;
+      margin: 18px 0 36px;
+    }
+
+    /* Modals */
+    dialog {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0;
+      width: min(460px, calc(100vw - 24px));
+      box-shadow: 0 20px 50px rgba(0,0,0,0.2);
+    }
+    dialog::backdrop { background: rgba(0,0,0,0.45); }
+    .modal-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 600;
+    }
+    .modal-body { padding: 14px 16px; display: grid; gap: 10px; }
+    .modal-body label { display: grid; gap: 4px; font-size: 0.85rem; }
+    .modal-body input, .modal-body textarea, .modal-body select {
+      font: inherit;
+      padding: 7px 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      width: 100%;
+    }
+    .modal-foot {
+      padding: 10px 16px 14px;
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    .btn-danger { background: #dc2626; color: #fff; border-color: #dc2626; }
+    .rule-row {
+      display: grid;
+      grid-template-columns: 1fr 90px 70px;
+      gap: 6px;
+      align-items: center;
+    }
+
+    @media (max-width: 900px) {
+      .week-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1 id="today-title">Loading…</h1>
+    <div class="meta-line" id="year-meta"></div>
+  </header>
+
+  <div class="toolbar">
+    <button id="auth-btn" class="primary">Sign in with Google</button>
+    <button id="signout-btn" style="display:none;">Sign out</button>
+
+    <label class="status">
+      Calendar:
+      <select id="calendar-select" disabled>
+        <option value="">Connect Google first</option>
+      </select>
+    </label>
+
+    <input id="share-email" type="email" placeholder="Share calendar with email…" style="min-width:210px;" disabled />
+    <button id="share-btn" disabled>Share (Writer)</button>
+
+    <button id="rules-btn">Auto-Colour Rules</button>
+    <button id="refresh-btn" disabled>Refresh</button>
+    <span class="status" id="status-text"></span>
+  </div>
+
+  <main class="calendar-wrap">
+    <div id="weeks-container"></div>
+    <div class="load-more-wrap">
+      <button id="load-more-btn">Load 4 more weeks</button>
+    </div>
+  </main>
+
+  <!-- Event Add/Edit Modal -->
+  <dialog id="event-modal">
+    <form method="dialog" id="event-form">
+      <div class="modal-head">
+        <span id="event-modal-title">Add Event</span>
+        <button type="button" id="close-event-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="event-id" />
+        <label>
+          Title
+          <input type="text" id="event-title" required placeholder="e.g. Work, Holiday, Dentist" />
+        </label>
+        <label>
+          Date (all-day)
+          <input type="date" id="event-date" required />
+        </label>
+        <label>
+          Description
+          <textarea id="event-desc" rows="3" placeholder="Optional notes"></textarea>
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button type="button" id="delete-event-btn" class="btn-danger" style="display:none; margin-right:auto;">Delete</button>
+        <button type="button" id="cancel-event-btn">Cancel</button>
+        <button type="submit" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Auto-Colour Rules Modal -->
+  <dialog id="rules-modal">
+    <div class="modal-head">
+      <span>Auto-Colour Rules (by phrase)</span>
+      <button type="button" id="close-rules-modal">✕</button>
+    </div>
+    <div class="modal-body" id="rules-list"></div>
+    <div class="modal-foot">
+      <button type="button" id="add-rule-btn" style="margin-right:auto;">+ Add rule</button>
+      <button type="button" id="save-rules-btn" class="primary">Save rules</button>
+    </div>
+  </dialog>
+
+  <script>
+    // 1. Replace with your Google Cloud OAuth 2.0 Web Client ID
+    const CLIENT_ID = "YOUR_GOOGLE_OAUTH_CLIENT_ID.apps.googleusercontent.com";
+    const SCOPES = "https://www.googleapis.com/auth/calendar";
+
+    const STORAGE_CAL_KEY = "gc_selected_calendar_id";
+    const STORAGE_RULES_KEY = "gc_phrase_color_rules";
+
+    const DEFAULT_RULES = [
+      { phrase: "holiday", bg: "#dbeafe", border: "#1d4ed8" },
+      { phrase: "work", bg: "#fce7f3", border: "#2563eb" },
+      { phrase: "oliver", bg: "#fef3c7", border: "#d97706" },
+      { phrase: "christmas", bg: "#dcfce7", border: "#15803d" },
+      { phrase: "new year", bg: "#f3f4f6", border: "#6b7280" }
+    ];
+
+    let tokenClient = null;
+    let accessToken = null;
+    let calendars = [];
+    let currentCalendarId = localStorage.getItem(STORAGE_CAL_KEY) || "primary";
+    let eventsByDate = new Map();
+    let loadedWeeks = 0;
+    const INITIAL_WEEKS = 10;
+
+    const pad = (n) => String(n).padStart(2, "0");
+    const toYMD = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const toDotDate = (d) => `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+    const addDays = (d, days) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
+
+    function startOfWeekMonday(d) {
+      const day = d.getDay(); // 0=Sun..6=Sat
+      const diff = day === 0 ? -6 : 1 - day;
+      return addDays(d, diff);
+    }
+
+    function dayOfYear(d) {
+      const start = new Date(d.getFullYear(), 0, 0);
+      return Math.floor((d - start) / 86400000);
+    }
+
+    function isLeapYear(y) {
+      return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    }
+
+    function getRules() {
+      try {
+        const raw = localStorage.getItem(STORAGE_RULES_KEY);
+        return raw ? JSON.parse(raw) : DEFAULT_RULES;
+      } catch {
+        return DEFAULT_RULES;
+      }
+    }
+
+    function saveRules(rules) {
+      localStorage.setItem(STORAGE_RULES_KEY, JSON.stringify(rules));
+    }
+
+    function colorForTitle(title = "") {
+      const lower = title.toLowerCase();
+      for (const rule of getRules()) {
+        if (rule.phrase && lower.includes(rule.phrase.toLowerCase())) {
+          return { bg: rule.bg, border: rule.border };
+        }
+      }
+      return { bg: "#dbeafe", border: "#1d4ed8" };
+    }
+
+    function setStatus(msg) {
+      document.getElementById("status-text").textContent = msg;
+    }
+
+    function renderHeader() {
+      const now = new Date();
+      const weekday = now.toLocaleDateString(undefined, { weekday: "long" });
+      const doy = dayOfYear(now);
+      const total = isLeapYear(now.getFullYear()) ? 366 : 365;
+      document.getElementById("today-title").textContent = `${weekday} ⋮ ${toDotDate(now)}`;
+      document.getElementById("year-meta").textContent =
+        `📅 Day ${doy}, ${total - doy} days left`;
+    }
+
+    function buildWeekRow(mondayDate, todayStr) {
+      const row = document.createElement("div");
+      row.className = "week-row";
+
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(mondayDate, i);
+        const ymd = toYMD(d);
+        const col = document.createElement("div");
+        col.className = "day-col";
+
+        const header = document.createElement("div");
+        let stateClass = "upcoming";
+        if (ymd < todayStr) stateClass = "past";
+        else if (ymd === todayStr) stateClass = "today";
+
+        header.className = `day-header ${stateClass}`;
+        header.innerHTML = `
+          <div class="day-name">${d.toLocaleDateString(undefined, { weekday: "long" })}</div>
+          <div class="day-date">${toDotDate(d)}</div>
+        `;
+        header.addEventListener("click", () => openEventModal({ date: ymd }));
+        col.appendChild(header);
+
+        const dayEvents = eventsByDate.get(ymd) || [];
+        for (const ev of dayEvents) {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "event-chip";
+          chip.textContent = ev.summary || "(No title)";
+          chip.title = `${ev.summary || ""}${ev.description ? "\n" + ev.description : ""}`;
+          const colors = colorForTitle(ev.summary || "");
+          chip.style.background = colors.bg;
+          chip.style.borderColor = colors.border;
+          chip.addEventListener("click", (e) => {
+            e.stopPropagation();
+            openEventModal({ event: ev, date: ymd });
+          });
+          col.appendChild(chip);
+        }
+
+        row.appendChild(col);
+      }
+      return row;
+    }
+
+    function renderCalendar(weeksToShow = loadedWeeks) {
+      const container = document.getElementById("weeks-container");
+      container.innerHTML = "";
+      const today = new Date();
+      const todayStr = toYMD(today);
+      const baseMonday = startOfWeekMonday(today);
+
+      for (let w = 0; w < weeksToShow; w++) {
+        container.appendChild(buildWeekRow(addDays(baseMonday, w * 7), todayStr));
+      }
+    }
+
+    async function gapiFetch(url, options = {}) {
+      if (!accessToken) throw new Error("Not signed in");
+      const res = await fetch(url, {
+        ...options,
+        headers: {
+          "Authorization": `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+          ...(options.headers || {})
+        }
+      });
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(`Google API ${res.status}: ${text}`);
+      }
+      return res.status === 204 ? null : res.json();
+    }
+
+    async function loadCalendars() {
+      const data = await gapiFetch("https://www.googleapis.com/calendar/v3/users/me/calendarList");
+      calendars = data.items || [];
+      const select = document.getElementById("calendar-select");
+      select.innerHTML = "";
+      for (const cal of calendars) {
+        const opt = document.createElement("option");
+        opt.value = cal.id;
+        opt.textContent = cal.primary ? `${cal.summary} (Primary)` : cal.summary;
+        if (cal.id === currentCalendarId) opt.selected = true;
+        select.appendChild(opt);
+      }
+      if (!calendars.some((c) => c.id === currentCalendarId) && calendars[0]) {
+        currentCalendarId = calendars[0].id;
+        select.value = currentCalendarId;
+      }
+      select.disabled = false;
+      document.getElementById("share-email").disabled = false;
+      document.getElementById("share-btn").disabled = false;
+      document.getElementById("refresh-btn").disabled = false;
+    }
+
+    async function loadEvents() {
+      if (!accessToken || !currentCalendarId) return;
+      setStatus("Loading events…");
+      const today = new Date();
+      const start = startOfWeekMonday(today);
+      const end = addDays(start, loadedWeeks * 7 + 7);
+
+      const params = new URLSearchParams({
+        singleEvents: "true",
+        orderBy: "startTime",
+        timeMin: new Date(start.getFullYear(), start.getMonth(), start.getDate()).toISOString(),
+        timeMax: new Date(end.getFullYear(), end.getMonth(), end.getDate()).toISOString(),
+        maxResults: "2500"
+      });
+
+      const data = await gapiFetch(
+        `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(currentCalendarId)}/events?${params}`
+      );
+
+      eventsByDate = new Map();
+      for (const ev of data.items || []) {
+        const rawStart = ev.start?.date || (ev.start?.dateTime ? ev.start.dateTime.slice(0, 10) : null);
+        if (!rawStart) continue;
+        if (!eventsByDate.has(rawStart)) eventsByDate.set(rawStart, []);
+        eventsByDate.get(rawStart).push(ev);
+      }
+
+      renderCalendar();
+      setStatus(`Synced (${(data.items || []).length} events)`);
+    }
+
+    async function shareCalendar() {
+      const email = document.getElementById("share-email").value.trim();
+      if (!email || !currentCalendarId) return;
+      try {
+        setStatus(`Sharing with ${email}…`);
+        await gapiFetch(
+          `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(currentCalendarId)}/acl`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              role: "writer",
+              scope: { type: "user", value: email }
+            })
+          }
+        );
+        document.getElementById("share-email").value = "";
+        setStatus(`Shared with ${email}`);
+      } catch (err) {
+        setStatus(err.message);
+      }
+    }
+
+    // Event Modal logic
+    const eventModal = document.getElementById("event-modal");
+    function openEventModal({ event = null, date = "" }) {
+      document.getElementById("event-modal-title").textContent = event ? "Edit Event" : "Add Event";
+      document.getElementById("event-id").value = event ? event.id : "";
+      document.getElementById("event-title").value = event ? (event.summary || "") : "";
+      document.getElementById("event-date").value =
+        event?.start?.date || (event?.start?.dateTime ? event.start.dateTime.slice(0, 10) : date);
+      document.getElementById("event-desc").value = event ? (event.description || "") : "";
+      document.getElementById("delete-event-btn").style.display = event ? "inline-block" : "none";
+      eventModal.showModal();
+    }
+
+    document.getElementById("close-event-modal").addEventListener("click", () => eventModal.close());
+    document.getElementById("cancel-event-btn").addEventListener("click", () => eventModal.close());
+
+    document.getElementById("event-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!accessToken) return alert("Sign in with Google first.");
+      const id = document.getElementById("event-id").value;
+      const summary = document.getElementById("event-title").value.trim();
+      const dateStr = document.getElementById("event-date").value;
+      const description = document.getElementById("event-desc").value.trim();
+
+      // Google Calendar all-day end date is exclusive (+1 day)
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const nextDay = toYMD(new Date(y, m - 1, d + 1));
+
+      const body = {
+        summary,
+        description,
+        start: { date: dateStr },
+        end: { date: nextDay }
+      };
+
+      try {
+        setStatus(id ? "Updating event…" : "Creating event…");
+        const base = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(currentCalendarId)}/events`;
+        if (id) {
+          await gapiFetch(`${base}/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) });
+        } else {
+          await gapiFetch(base, { method: "POST", body: JSON.stringify(body) });
+        }
+        eventModal.close();
+        await loadEvents();
+      } catch (err) {
+        setStatus(err.message);
+      }
+    });
+
+    document.getElementById("delete-event-btn").addEventListener("click", async () => {
+      const id = document.getElementById("event-id").value;
+      if (!id || !accessToken) return;
+      try {
+        setStatus("Deleting event…");
+        await gapiFetch(
+          `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(currentCalendarId)}/events/${encodeURIComponent(id)}`,
+          { method: "DELETE" }
+        );
+        eventModal.close();
+        await loadEvents();
+      } catch (err) {
+        setStatus(err.message);
+      }
+    });
+
+    // Rules Modal logic
+    const rulesModal = document.getElementById("rules-modal");
+    function renderRulesModal(rules) {
+      const list = document.getElementById("rules-list");
+      list.innerHTML = "";
+      rules.forEach((r, idx) => {
+        const row = document.createElement("div");
+        row.className = "rule-row";
+        row.innerHTML = `
+          <input type="text" class="rule-phrase" value="${r.phrase || ""}" placeholder="Phrase (e.g. work)" />
+          <input type="color" class="rule-bg" value="${r.bg || "#dbeafe"}" title="Background" />
+          <button type="button" data-idx="${idx}" class="remove-rule">Remove</button>
+        `;
+        row.querySelector(".remove-rule").addEventListener("click", () => {
+          rules.splice(idx, 1);
+          renderRulesModal(rules);
+        });
+        list.appendChild(row);
+      });
+    }
+
+    document.getElementById("rules-btn").addEventListener("click", () => {
+      renderRulesModal([...getRules()]);
+      rulesModal.showModal();
+    });
+    document.getElementById("close-rules-modal").addEventListener("click", () => rulesModal.close());
+    document.getElementById("add-rule-btn").addEventListener("click", () => {
+      const rows = [...document.querySelectorAll("#rules-list .rule-row")];
+      const current = rows.map((row) => ({
+        phrase: row.querySelector(".rule-phrase").value.trim(),
+        bg: row.querySelector(".rule-bg").value,
+        border: row.querySelector(".rule-bg").value
+      }));
+      current.push({ phrase: "", bg: "#dbeafe", border: "#1d4ed8" });
+      renderRulesModal(current);
+    });
+    document.getElementById("save-rules-btn").addEventListener("click", () => {
+      const rows = [...document.querySelectorAll("#rules-list .rule-row")];
+      const nextRules = rows
+        .map((row) => ({
+          phrase: row.querySelector(".rule-phrase").value.trim(),
+          bg: row.querySelector(".rule-bg").value,
+          border: row.querySelector(".rule-bg").value
+        }))
+        .filter((r) => r.phrase);
+      saveRules(nextRules);
+      rulesModal.close();
+      renderCalendar();
+    });
+
+    // Auth & controls
+    document.getElementById("auth-btn").addEventListener("click", () => {
+      if (!tokenClient) {
+        tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: CLIENT_ID,
+          scope: SCOPES,
+          callback: async (resp) => {
+            if (resp.error) {
+              setStatus(`Auth error: ${resp.error}`);
+              return;
+            }
+            accessToken = resp.access_token;
+            document.getElementById("auth-btn").style.display = "none";
+            document.getElementById("signout-btn").style.display = "inline-block";
+            await loadCalendars();
+            await loadEvents();
+          }
+        });
+      }
+      tokenClient.requestAccessToken({ prompt: "" });
+    });
+
+    document.getElementById("signout-btn").addEventListener("click", () => {
+      if (accessToken) google.accounts.oauth2.revoke(accessToken);
+      accessToken = null;
+      document.getElementById("auth-btn").style.display = "inline-block";
+      document.getElementById("signout-btn").style.display = "none";
+      document.getElementById("calendar-select").disabled = true;
+      setStatus("Signed out");
+    });
+
+    document.getElementById("calendar-select").addEventListener("change", async (e) => {
+      currentCalendarId = e.target.value;
+      localStorage.setItem(STORAGE_CAL_KEY, currentCalendarId);
+      await loadEvents();
+    });
+
+    document.getElementById("share-btn").addEventListener("click", shareCalendar);
+    document.getElementById("refresh-btn").addEventListener("click", loadEvents);
+
+    document.getElementById("load-more-btn").addEventListener("click", async () => {
+      loadedWeeks += 4;
+      if (accessToken) await loadEvents();
+      else renderCalendar();
+    });
+
+    // Init
+    loadedWeeks = INITIAL_WEEKS;
+    renderHeader();
+    renderCalendar();
+  </script>
+</body>
+</html>
