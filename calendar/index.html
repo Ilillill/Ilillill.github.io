@@ -231,4 +231,808 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 10px;
-      display:
+      display: grid;
+      gap: 8px;
+    }
+    .rule-top {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .section-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    @media (max-width: 900px) {
+      .week-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1 id="today-title">Loading…</h1>
+    <div class="meta-line" id="year-meta"></div>
+  </header>
+
+  <main class="calendar-wrap">
+    <div id="weeks-container"></div>
+  </main>
+
+  <nav class="bottombar" aria-label="Calendar controls">
+    <button id="auth-btn" class="primary">Sign in</button>
+    <button id="signout-btn" style="display:none;">Sign out</button>
+
+    <select id="calendar-select" disabled title="Select calendar">
+      <option value="">Calendar…</option>
+    </select>
+
+    <button id="colours-btn">Colours &amp; Rules</button>
+    <button id="refresh-btn" disabled>Refresh</button>
+    <button id="load-more-btn">+4 weeks</button>
+    <span class="status" id="status-text"></span>
+  </nav>
+
+  <dialog id="event-modal">
+    <form method="dialog" id="event-form">
+      <div class="modal-head">
+        <span id="event-modal-title">Add Event</span>
+        <button type="button" id="close-event-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="event-id" />
+        <label>
+          Title
+          <input type="text" id="event-title" required placeholder="e.g. Work, Holiday, Dentist" />
+        </label>
+
+        <label class="inline-check">
+          <input type="checkbox" id="event-all-day" checked />
+          All day
+        </label>
+
+        <div class="time-grid">
+          <label>
+            Start date
+            <input type="date" id="event-start-date" required />
+          </label>
+          <label id="start-time-wrap" style="display:none;">
+            Start time (15 min)
+            <select id="event-start-time"></select>
+          </label>
+        </div>
+
+        <div class="time-grid" id="end-row" style="display:none;">
+          <label>
+            End date
+            <input type="date" id="event-end-date" />
+          </label>
+          <label>
+            End time (15 min)
+            <select id="event-end-time"></select>
+          </label>
+        </div>
+
+        <label>
+          Description
+          <textarea id="event-desc" rows="3" placeholder="Optional notes"></textarea>
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button type="button" id="delete-event-btn" class="btn-danger" style="display:none; margin-right:auto;">Delete</button>
+        <button type="button" id="cancel-event-btn">Cancel</button>
+        <button type="submit" class="btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="colours-modal">
+    <div class="modal-head">
+      <span>Colours &amp; Auto-Colour Rules</span>
+      <button type="button" id="close-colours-modal">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="section-title">Default Calendar Colour</div>
+      <div id="picker-default-cal"></div>
+
+      <div class="section-title">Expired Events Colour (Overrides Rules)</div>
+      <div id="picker-expired"></div>
+
+      <div class="section-title">Auto-Colour Rules (by phrase)</div>
+      <div id="rules-list" style="display:grid; gap:8px;"></div>
+      <button type="button" id="add-rule-btn">+ Add phrase rule</button>
+    </div>
+    <div class="modal-foot">
+      <button type="button" id="cancel-colours-btn">Cancel</button>
+      <button type="button" id="save-colours-btn" class="btn-primary">Save</button>
+    </div>
+  </dialog>
+
+  <script>
+    const CLIENT_ID = "566344051542-gtqacn6s44p7cs0l5amm6qgg9av8lgf9.apps.googleusercontent.com";
+    const TOKEN_PROXY_URL = "https://calendar-token-proxy.lord-huriko.workers.dev";
+    const SCOPES = "https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/drive.appdata";
+
+    const STORAGE_CAL_KEY = "gc_selected_calendar_id";
+    const STORAGE_SETTINGS_KEY = "gc_color_settings_v2";
+    const DRIVE_CONFIG_NAME = "calendar-config.json";
+
+    const PRESET_SWATCHES = [
+      "#dbeafe", "#bfdbfe", "#fce7f3", "#fbcfe8", "#fef3c7", "#fde68a", "#dcfce7", "#bbf7d0",
+      "#e0e7ff", "#ede9fe", "#ffedd5", "#ccfbf1", "#f3f4f6", "#e5e7eb", "#fee2e2", "#fecaca"
+    ];
+
+    const DEFAULT_SETTINGS = {
+      defaultCalendarColor: "#dbeafe",
+      expiredColor: "#e5e7eb",
+      rules: [
+        { phrase: "holiday", color: "#dbeafe" },
+        { phrase: "work", color: "#fce7f3" },
+        { phrase: "oliver", color: "#fef3c7" },
+        { phrase: "christmas", color: "#dcfce7" }
+      ]
+    };
+
+    let tokenClient = null;
+    let accessToken = null;
+    let driveConfigFileId = null;
+    let currentCalendarId = localStorage.getItem(STORAGE_CAL_KEY) || "primary";
+    let eventsByDate = new Map();
+    let loadedWeeks = 10;
+
+    const pad = (n) => String(n).padStart(2, "0");
+    const toYMD = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const toDotDate = (d) => `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+    const addDays = (d, days) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
+
+    function startOfWeekMonday(d) {
+      const day = d.getDay();
+      return addDays(d, day === 0 ? -6 : 1 - day);
+    }
+
+    function dayOfYear(d) {
+      return Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
+    }
+
+    function isLeapYear(y) {
+      return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    }
+
+    function normalizeHex(val, fallback = "#dbeafe") {
+      const clean = (val || "").trim();
+      return /^#[0-9a-fA-F]{6}$/.test(clean) ? clean.toLowerCase() : fallback;
+    }
+
+    function cloneDefaultSettings() {
+      return {
+        defaultCalendarColor: DEFAULT_SETTINGS.defaultCalendarColor,
+        expiredColor: DEFAULT_SETTINGS.expiredColor,
+        rules: DEFAULT_SETTINGS.rules.map((r) => ({ ...r }))
+      };
+    }
+
+    function getSettings() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_SETTINGS_KEY) || "null");
+        if (!raw) return cloneDefaultSettings();
+        return {
+          defaultCalendarColor: normalizeHex(raw.defaultCalendarColor, DEFAULT_SETTINGS.defaultCalendarColor),
+          expiredColor: normalizeHex(raw.expiredColor, DEFAULT_SETTINGS.expiredColor),
+          rules: Array.isArray(raw.rules)
+            ? raw.rules.map((r) => ({
+                phrase: String(r.phrase || ""),
+                color: normalizeHex(r.color || r.bg, DEFAULT_SETTINGS.defaultCalendarColor)
+              }))
+            : cloneDefaultSettings().rules
+        };
+      } catch {
+        return cloneDefaultSettings();
+      }
+    }
+
+    function saveSettings(next) {
+      localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(next));
+    }
+
+    function colorForEvent(ev, ymd, todayStr, settings) {
+      if (ymd < todayStr) return settings.expiredColor;
+      const title = (ev.summary || "").toLowerCase();
+      for (const rule of settings.rules) {
+        if (rule.phrase && title.includes(rule.phrase.toLowerCase())) {
+          return normalizeHex(rule.color, settings.defaultCalendarColor);
+        }
+      }
+      return settings.defaultCalendarColor;
+    }
+
+    function setStatus(msg) {
+      document.getElementById("status-text").textContent = msg;
+    }
+
+    function renderHeader() {
+      const now = new Date();
+      const weekday = now.toLocaleDateString(undefined, { weekday: "long" });
+      const doy = dayOfYear(now);
+      const total = isLeapYear(now.getFullYear()) ? 366 : 365;
+      document.getElementById("today-title").textContent = `${weekday} ⋮ ${toDotDate(now)}`;
+      document.getElementById("year-meta").textContent = `📅 Day ${doy}, ${total - doy} days left`;
+    }
+
+    function formatChipTime(ev) {
+      if (!ev.start?.dateTime) return "";
+      const d = new Date(ev.start.dateTime);
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function buildWeekRow(mondayDate, todayStr, settings) {
+      const row = document.createElement("div");
+      row.className = "week-row";
+
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(mondayDate, i);
+        const ymd = toYMD(d);
+        const col = document.createElement("div");
+        col.className = "day-col";
+
+        const header = document.createElement("div");
+        let stateClass = "upcoming";
+        if (ymd < todayStr) stateClass = "past";
+        else if (ymd === todayStr) stateClass = "today";
+
+        header.className = `day-header ${stateClass}`;
+        header.innerHTML = `
+          <div class="day-name">${d.toLocaleDateString(undefined, { weekday: "long" })}</div>
+          <div class="day-date">${toDotDate(d)}</div>
+        `;
+        header.addEventListener("click", () => openEventModal({ date: ymd }));
+        col.appendChild(header);
+
+        const dayEvents = eventsByDate.get(ymd) || [];
+        for (const ev of dayEvents) {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "event-chip";
+          chip.style.background = colorForEvent(ev, ymd, todayStr, settings);
+          const timeStr = formatChipTime(ev);
+          chip.innerHTML = timeStr
+            ? `<span class="chip-time">${timeStr}</span>${escapeHtml(ev.summary || "(No title)")}`
+            : escapeHtml(ev.summary || "(No title)");
+          chip.title = `${ev.summary || ""}${ev.description ? "\n" + ev.description : ""}`;
+          chip.addEventListener("click", (e) => {
+            e.stopPropagation();
+            openEventModal({ event: ev, date: ymd });
+          });
+          col.appendChild(chip);
+        }
+
+        row.appendChild(col);
+      }
+      return row;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function renderCalendar() {
+      const settings = getSettings();
+      const container = document.getElementById("weeks-container");
+      container.innerHTML = "";
+      const today = new Date();
+      const todayStr = toYMD(today);
+      const baseMonday = startOfWeekMonday(today);
+
+      for (let w = 0; w < loadedWeeks; w++) {
+        container.appendChild(buildWeekRow(addDays(baseMonday, w * 7), todayStr, settings));
+      }
+    }
+
+    function populate15MinSelects() {
+      const options = [];
+      for (let h = 0; h < 24; h++) {
+        for (let m = 0; m < 60; m += 15) {
+          const val = `${pad(h)}:${pad(m)}`;
+          options.push(`<option value="${val}">${val}</option>`);
+        }
+      }
+      const html = options.join("");
+      document.getElementById("event-start-time").innerHTML = html;
+      document.getElementById("event-end-time").innerHTML = html;
+    }
+
+    function roundTo15Min(dateObj) {
+      const mins = Math.round(dateObj.getMinutes() / 15) * 15;
+      const copy = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), dateObj.getHours(), mins);
+      return `${pad(copy.getHours())}:${pad(copy.getMinutes())}`;
+    }
+
+    async function gapiFetch(url, options = {}) {
+      if (!accessToken) throw new Error("Not signed in");
+      const res = await fetch(url, {
+        ...options,
+        headers: {
+          "Authorization": `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+          ...(options.headers || {})
+        }
+      });
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(`Google API ${res.status}: ${text}`);
+      }
+      return res.status === 204 ? null : res.json();
+    }
+
+    async function driveFetch(url, options = {}) {
+      if (!accessToken) throw new Error("Not signed in");
+      const res = await fetch(url, {
+        ...options,
+        headers: {
+          "Authorization": `Bearer ${accessToken}`,
+          ...(options.headers || {})
+        }
+      });
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(`Drive API ${res.status}: ${text}`);
+      }
+      return res;
+    }
+
+    async function saveSettingsToDrive(settings, calendarId = currentCalendarId) {
+      if (!accessToken) return;
+      const payload = JSON.stringify({
+        calendarId,
+        settings,
+        updatedAt: new Date().toISOString()
+      });
+
+      const boundary = "-------314159265358979323846";
+      const metadata = driveConfigFileId
+        ? { name: DRIVE_CONFIG_NAME }
+        : { name: DRIVE_CONFIG_NAME, parents: ["appDataFolder"] };
+
+      const body =
+        `--${boundary}\r\n` +
+        `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+        `${JSON.stringify(metadata)}\r\n` +
+        `--${boundary}\r\n` +
+        `Content-Type: application/json\r\n\r\n` +
+        `${payload}\r\n` +
+        `--${boundary}--`;
+
+      const url = driveConfigFileId
+        ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(driveConfigFileId)}?uploadType=multipart`
+        : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart";
+
+      const res = await driveFetch(url, {
+        method: driveConfigFileId ? "PATCH" : "POST",
+        headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
+        body
+      });
+      const saved = await res.json();
+      driveConfigFileId = saved.id || driveConfigFileId;
+    }
+
+    async function loadSettingsFromDrive() {
+      if (!accessToken) return;
+      const query = encodeURIComponent(`name='${DRIVE_CONFIG_NAME}' and trashed=false`);
+      const listRes = await driveFetch(
+        `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${query}&fields=files(id,name)`
+      );
+      const { files = [] } = await listRes.json();
+
+      if (!files.length) {
+        driveConfigFileId = null;
+        await saveSettingsToDrive(getSettings(), currentCalendarId);
+        return;
+      }
+
+      driveConfigFileId = files[0].id;
+      const contentRes = await driveFetch(
+        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveConfigFileId)}?alt=media`
+      );
+      const cfg = await contentRes.json();
+
+      if (cfg.settings) {
+        saveSettings(cfg.settings);
+      }
+      if (cfg.calendarId) {
+        currentCalendarId = cfg.calendarId;
+        localStorage.setItem(STORAGE_CAL_KEY, currentCalendarId);
+        const select = document.getElementById("calendar-select");
+        if ([...select.options].some((o) => o.value === currentCalendarId)) {
+          select.value = currentCalendarId;
+        }
+      }
+      renderCalendar();
+    }
+
+    async function loadCalendars() {
+      const data = await gapiFetch("https://www.googleapis.com/calendar/v3/users/me/calendarList");
+      const select = document.getElementById("calendar-select");
+      select.innerHTML = "";
+      const items = data.items || [];
+      for (const cal of items) {
+        const opt = document.createElement("option");
+        opt.value = cal.id;
+        opt.textContent = cal.primary ? `${cal.summary} (Primary)` : cal.summary;
+        if (cal.id === currentCalendarId) opt.selected = true;
+        select.appendChild(opt);
+      }
+      if (!items.some((c) => c.id === currentCalendarId) && items[0]) {
+        currentCalendarId = items[0].id;
+        select.value = currentCalendarId;
+      }
+      select.disabled = false;
+      document.getElementById("refresh-btn").disabled = false;
+    }
+
+    async function loadEvents() {
+      if (!accessToken || !currentCalendarId) return;
+      setStatus("Syncing…");
+      const today = new Date();
+      const start = startOfWeekMonday(today);
+      const end = addDays(start, loadedWeeks * 7 + 7);
+
+      const params = new URLSearchParams({
+        singleEvents: "true",
+        orderBy: "startTime",
+        timeMin: new Date(start.getFullYear(), start.getMonth(), start.getDate()).toISOString(),
+        timeMax: new Date(end.getFullYear(), end.getMonth(), end.getDate()).toISOString(),
+        maxResults: "2500"
+      });
+
+      const data = await gapiFetch(
+        `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(currentCalendarId)}/events?${params}`
+      );
+
+      eventsByDate = new Map();
+      for (const ev of data.items || []) {
+        const rawStart = ev.start?.date || (ev.start?.dateTime ? ev.start.dateTime.slice(0, 10) : null);
+        if (!rawStart) continue;
+        if (!eventsByDate.has(rawStart)) eventsByDate.set(rawStart, []);
+        eventsByDate.get(rawStart).push(ev);
+      }
+
+      renderCalendar();
+      setStatus(`${(data.items || []).length} events`);
+    }
+
+    const eventModal = document.getElementById("event-modal");
+    const allDayCheckbox = document.getElementById("event-all-day");
+
+    function toggleTimeFields() {
+      const isAllDay = allDayCheckbox.checked;
+      document.getElementById("start-time-wrap").style.display = isAllDay ? "none" : "grid";
+      document.getElementById("end-row").style.display = isAllDay ? "none" : "grid";
+    }
+    allDayCheckbox.addEventListener("change", toggleTimeFields);
+
+    function openEventModal({ event = null, date = "" }) {
+      document.getElementById("event-modal-title").textContent = event ? "Edit Event" : "Add Event";
+      document.getElementById("event-id").value = event ? event.id : "";
+      document.getElementById("event-title").value = event ? (event.summary || "") : "";
+      document.getElementById("event-desc").value = event ? (event.description || "") : "";
+      document.getElementById("delete-event-btn").style.display = event ? "inline-block" : "none";
+
+      const isTimed = Boolean(event?.start?.dateTime);
+      allDayCheckbox.checked = !isTimed;
+      toggleTimeFields();
+
+      if (isTimed) {
+        const s = new Date(event.start.dateTime);
+        const e = new Date(event.end?.dateTime || s.getTime() + 3600000);
+        document.getElementById("event-start-date").value = toYMD(s);
+        document.getElementById("event-end-date").value = toYMD(e);
+        document.getElementById("event-start-time").value = roundTo15Min(s);
+        document.getElementById("event-end-time").value = roundTo15Min(e);
+      } else {
+        const d = event?.start?.date || date || toYMD(new Date());
+        document.getElementById("event-start-date").value = d;
+        document.getElementById("event-end-date").value = d;
+        document.getElementById("event-start-time").value = "09:00";
+        document.getElementById("event-end-time").value = "10:00";
+      }
+
+      eventModal.showModal();
+    }
+
+    document.getElementById("close-event-modal").addEventListener("click", () => eventModal.close());
+    document.getElementById("cancel-event-btn").addEventListener("click", () => eventModal.close());
+
+    document.getElementById("event-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!accessToken) return alert("Sign in first.");
+
+      const id = document.getElementById("event-id").value;
+      const summary = document.getElementById("event-title").value.trim();
+      const description = document.getElementById("event-desc").value.trim();
+      const startDate = document.getElementById("event-start-date").value;
+
+      let body;
+      if (allDayCheckbox.checked) {
+        const [y, m, d] = startDate.split("-").map(Number);
+        const nextDay = toYMD(new Date(y, m - 1, d + 1));
+        body = { summary, description, start: { date: startDate }, end: { date: nextDay } };
+      } else {
+        const endDate = document.getElementById("event-end-date").value || startDate;
+        const startTime = document.getElementById("event-start-time").value;
+        const endTime = document.getElementById("event-end-time").value;
+        const startISO = new Date(`${startDate}T${startTime}:00`).toISOString();
+        let endISO = new Date(`${endDate}T${endTime}:00`).toISOString();
+        if (endISO <= startISO) {
+          endISO = new Date(new Date(startISO).getTime() + 15 * 60000).toISOString();
+        }
+        body = {
+          summary,
+          description,
+          start: { dateTime: startISO },
+          end: { dateTime: endISO }
+        };
+      }
+
+      try {
+        setStatus(id ? "Updating…" : "Saving…");
+        const base = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(currentCalendarId)}/events`;
+        if (id) {
+          await gapiFetch(`${base}/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) });
+        } else {
+          await gapiFetch(base, { method: "POST", body: JSON.stringify(body) });
+        }
+        eventModal.close();
+        await loadEvents();
+      } catch (err) {
+        setStatus(err.message);
+      }
+    });
+
+    document.getElementById("delete-event-btn").addEventListener("click", async () => {
+      const id = document.getElementById("event-id").value;
+      if (!id || !accessToken) return;
+      try {
+        setStatus("Deleting…");
+        await gapiFetch(
+          `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(currentCalendarId)}/events/${encodeURIComponent(id)}`,
+          { method: "DELETE" }
+        );
+        eventModal.close();
+        await loadEvents();
+      } catch (err) {
+        setStatus(err.message);
+      }
+    });
+
+    function createColourPicker(initialHex, onChange) {
+      let current = normalizeHex(initialHex);
+      const wrap = document.createElement("div");
+      wrap.className = "picker-box";
+
+      const swatches = document.createElement("div");
+      swatches.className = "swatch-grid";
+
+      const controls = document.createElement("div");
+      controls.className = "picker-controls";
+
+      const nativeInput = document.createElement("input");
+      nativeInput.type = "color";
+      nativeInput.value = current;
+
+      const hexInput = document.createElement("input");
+      hexInput.type = "text";
+      hexInput.value = current;
+      hexInput.maxLength = 7;
+      hexInput.placeholder = "#dbeafe";
+
+      function sync(hex) {
+        current = normalizeHex(hex, current);
+        nativeInput.value = current;
+        hexInput.value = current;
+        [...swatches.children].forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.hex === current);
+        });
+        onChange(current);
+      }
+
+      for (const hex of PRESET_SWATCHES) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "swatch";
+        btn.dataset.hex = hex.toLowerCase();
+        btn.style.background = hex;
+        if (btn.dataset.hex === current) btn.classList.add("active");
+        btn.addEventListener("click", () => sync(hex));
+        swatches.appendChild(btn);
+      }
+
+      nativeInput.addEventListener("input", () => sync(nativeInput.value));
+      hexInput.addEventListener("input", () => {
+        if (/^#[0-9a-fA-F]{6}$/.test(hexInput.value.trim())) {
+          sync(hexInput.value.trim());
+        }
+      });
+
+      controls.append(nativeInput, hexInput);
+      wrap.append(swatches, controls);
+      wrap.getValue = () => normalizeHex(hexInput.value, current);
+      return wrap;
+    }
+
+    const coloursModal = document.getElementById("colours-modal");
+    let draftSettings = null;
+    let defaultCalPicker = null;
+    let expiredPicker = null;
+
+    function renderRulesDraft() {
+      const list = document.getElementById("rules-list");
+      list.innerHTML = "";
+      draftSettings.rules.forEach((rule, idx) => {
+        const card = document.createElement("div");
+        card.className = "rule-card";
+
+        const top = document.createElement("div");
+        top.className = "rule-top";
+
+        const phraseInput = document.createElement("input");
+        phraseInput.type = "text";
+        phraseInput.value = rule.phrase;
+        phraseInput.placeholder = "Phrase (e.g. work)";
+        phraseInput.addEventListener("input", () => {
+          draftSettings.rules[idx].phrase = phraseInput.value;
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.textContent = "Remove";
+        delBtn.addEventListener("click", () => {
+          draftSettings.rules.splice(idx, 1);
+          renderRulesDraft();
+        });
+
+        top.append(phraseInput, delBtn);
+
+        const picker = createColourPicker(rule.color, (hex) => {
+          draftSettings.rules[idx].color = hex;
+        });
+
+        card.append(top, picker);
+        list.appendChild(card);
+      });
+    }
+
+    document.getElementById("colours-btn").addEventListener("click", () => {
+      draftSettings = getSettings();
+
+      const defHost = document.getElementById("picker-default-cal");
+      const expHost = document.getElementById("picker-expired");
+      defHost.innerHTML = "";
+      expHost.innerHTML = "";
+
+      defaultCalPicker = createColourPicker(draftSettings.defaultCalendarColor, (hex) => {
+        draftSettings.defaultCalendarColor = hex;
+      });
+      expiredPicker = createColourPicker(draftSettings.expiredColor, (hex) => {
+        draftSettings.expiredColor = hex;
+      });
+
+      defHost.appendChild(defaultCalPicker);
+      expHost.appendChild(expiredPicker);
+      renderRulesDraft();
+      coloursModal.showModal();
+    });
+
+    document.getElementById("add-rule-btn").addEventListener("click", () => {
+      draftSettings.rules.push({ phrase: "", color: draftSettings.defaultCalendarColor });
+      renderRulesDraft();
+    });
+
+    document.getElementById("close-colours-modal").addEventListener("click", () => coloursModal.close());
+    document.getElementById("cancel-colours-btn").addEventListener("click", () => coloursModal.close());
+
+    document.getElementById("save-colours-btn").addEventListener("click", async () => {
+      const next = {
+        defaultCalendarColor: defaultCalPicker.getValue(),
+        expiredColor: expiredPicker.getValue(),
+        rules: draftSettings.rules
+          .map((r) => ({ phrase: r.phrase.trim(), color: normalizeHex(r.color, defaultCalPicker.getValue()) }))
+          .filter((r) => r.phrase)
+      };
+      saveSettings(next);
+      coloursModal.close();
+      renderCalendar();
+      try {
+        setStatus("Saving to Drive…");
+        await saveSettingsToDrive(next, currentCalendarId);
+        setStatus("Saved to Drive");
+      } catch (err) {
+        setStatus(err.message);
+      }
+    });
+
+    async function applySignedInToken(token) {
+      accessToken = token;
+      driveConfigFileId = null;
+      document.getElementById("auth-btn").style.display = "none";
+      document.getElementById("signout-btn").style.display = "inline-block";
+      await loadCalendars();
+      try {
+        await loadSettingsFromDrive();
+      } catch (err) {
+        setStatus(`Drive sync skipped: ${err.message}`);
+      }
+      await loadEvents();
+    }
+
+    async function tryAutoSignIn() {
+      try {
+        setStatus("Connecting…");
+        const res = await fetch(TOKEN_PROXY_URL);
+        const data = await res.json();
+        if (!res.ok || !data.access_token) throw new Error(data.error || "Token refresh failed");
+        await applySignedInToken(data.access_token);
+      } catch {
+        setStatus("Click Sign in");
+      }
+    }
+
+    document.getElementById("auth-btn").addEventListener("click", () => {
+      if (!tokenClient) {
+        tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: CLIENT_ID,
+          scope: SCOPES,
+          callback: async (resp) => {
+            if (resp.error) {
+              setStatus(`Auth error: ${resp.error}`);
+              return;
+            }
+            await applySignedInToken(resp.access_token);
+          }
+        });
+      }
+      tokenClient.requestAccessToken({ prompt: "" });
+    });
+
+    document.getElementById("signout-btn").addEventListener("click", () => {
+      if (accessToken) google.accounts.oauth2.revoke(accessToken);
+      accessToken = null;
+      driveConfigFileId = null;
+      document.getElementById("auth-btn").style.display = "inline-block";
+      document.getElementById("signout-btn").style.display = "none";
+      document.getElementById("calendar-select").disabled = true;
+      document.getElementById("refresh-btn").disabled = true;
+      setStatus("Signed out");
+    });
+
+    document.getElementById("calendar-select").addEventListener("change", async (e) => {
+      currentCalendarId = e.target.value;
+      localStorage.setItem(STORAGE_CAL_KEY, currentCalendarId);
+      try {
+        await saveSettingsToDrive(getSettings(), currentCalendarId);
+      } catch (err) {
+        setStatus(`Drive sync skipped: ${err.message}`);
+      }
+      await loadEvents();
+    });
+
+    document.getElementById("refresh-btn").addEventListener("click", loadEvents);
+    document.getElementById("load-more-btn").addEventListener("click", async () => {
+      loadedWeeks += 4;
+      if (accessToken) await loadEvents();
+      else renderCalendar();
+    });
+
+    populate15MinSelects();
+    renderHeader();
+    renderCalendar();
+    tryAutoSignIn();
+  </script>
+</body>
+</html>
