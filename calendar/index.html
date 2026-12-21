@@ -98,6 +98,21 @@
       opacity: 0.85;
     }
 
+    .status {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .privacy-link {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-decoration: none;
+      margin-left: 4px;
+    }
+    .privacy-link:hover {
+      color: var(--text);
+      text-decoration: underline;
+    }
+    
     .bottombar {
       position: fixed;
       left: 0;
@@ -275,6 +290,7 @@
     <button id="refresh-btn" disabled>Refresh</button>
     <button id="load-more-btn">+4 weeks</button>
     <span class="status" id="status-text"></span>
+    <a href="privacy.html" class="privacy-link">Privacy Policy</a>
   </nav>
 
   <dialog id="event-modal">
