@@ -3,9 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="google-site-verification" content="jlKKTGZ8jd00h-18hxL8SWZ-6lojhGwG-O57OxYDESo" />
   <title>Shared Calendar</title>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
       --bg: #ffffff;
@@ -17,7 +15,7 @@
       --upcoming: #198754;
     }
 
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
@@ -99,21 +97,6 @@
       opacity: 0.85;
     }
 
-    .status {
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
-    .privacy-link {
-      font-size: 0.78rem;
-      color: var(--muted);
-      text-decoration: none;
-      margin-left: 4px;
-    }
-    .privacy-link:hover {
-      color: var(--text);
-      text-decoration: underline;
-    }
-    
     .bottombar {
       position: fixed;
       left: 0;
@@ -140,11 +123,6 @@
       background: #fff;
       color: var(--text);
       cursor: pointer;
-    }
-    .bottombar button.primary {
-      background: #198754;
-      border-color: #198754;
-      color: #fff;
     }
     .status {
       font-size: 0.78rem;
@@ -280,9 +258,6 @@
   </main>
 
   <nav class="bottombar" aria-label="Calendar controls">
-    <button id="auth-btn" class="primary">Sign in</button>
-    <button id="signout-btn" style="display:none;">Sign out</button>
-
     <select id="calendar-select" disabled title="Select calendar">
       <option value="">Calendar…</option>
     </select>
@@ -291,7 +266,6 @@
     <button id="refresh-btn" disabled>Refresh</button>
     <button id="load-more-btn">+4 weeks</button>
     <span class="status" id="status-text"></span>
-    <a href="privacy.html" class="privacy-link">Privacy Policy</a>
   </nav>
 
   <dialog id="event-modal">
@@ -370,13 +344,11 @@
   </dialog>
 
   <script>
-    const CLIENT_ID = "566344051542-gtqacn6s44p7cs0l5amm6qgg9av8lgf9.apps.googleusercontent.com";
-    const TOKEN_PROXY_URL = "https://calendar-token-proxy.lord-huriko.workers.dev";
-    const SCOPES = "https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/drive.appdata";
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwfeXtyVKwDSg7cZOQqGZp5CLavy7AHcUiXPEO-Npaccnw5C92eiVut5eaTsSofHZU3wQ/exec";
+    const API_SECRET = "huntly-cal-9482-xk2";
 
     const STORAGE_CAL_KEY = "gc_selected_calendar_id";
     const STORAGE_SETTINGS_KEY = "gc_color_settings_v2";
-    const DRIVE_CONFIG_NAME = "calendar-config.json";
 
     const PRESET_SWATCHES = [
       "#dbeafe", "#bfdbfe", "#fce7f3", "#fbcfe8", "#fef3c7", "#fde68a", "#dcfce7", "#bbf7d0",
@@ -394,9 +366,6 @@
       ]
     };
 
-    let tokenClient = null;
-    let accessToken = null;
-    let driveConfigFileId = null;
     let currentCalendarId = localStorage.getItem(STORAGE_CAL_KEY) || "primary";
     let eventsByDate = new Map();
     let loadedWeeks = 10;
@@ -470,6 +439,43 @@
       document.getElementById("status-text").textContent = msg;
     }
 
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    async function parseScriptResponse(res) {
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new Error(`Unexpected response (${res.status}): ${text.slice(0, 120)}`);
+      }
+    }
+
+    async function apiGet(params) {
+      const qs = new URLSearchParams({ key: API_SECRET, ...params });
+      const res = await fetch(`${APPS_SCRIPT_URL}?${qs}`, { redirect: "follow" });
+      const data = await parseScriptResponse(res);
+      if (data.error) throw new Error(data.error);
+      return data;
+    }
+
+    async function apiPost(payload) {
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        redirect: "follow",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ key: API_SECRET, ...payload })
+      });
+      const data = await parseScriptResponse(res);
+      if (data.error) throw new Error(data.error);
+      return data;
+    }
+
     function renderHeader() {
       const now = new Date();
       const weekday = now.toLocaleDateString(undefined, { weekday: "long" });
@@ -531,14 +537,6 @@
       return row;
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replaceAll("&", "&amp;")
-        .replaceAll("<", "&lt;")
-        .replaceAll(">", "&gt;")
-        .replaceAll('"', "&quot;");
-    }
-
     function renderCalendar() {
       const settings = getSettings();
       const container = document.getElementById("weeks-container");
@@ -571,110 +569,8 @@
       return `${pad(copy.getHours())}:${pad(copy.getMinutes())}`;
     }
 
-    async function gapiFetch(url, options = {}) {
-      if (!accessToken) throw new Error("Not signed in");
-      const res = await fetch(url, {
-        ...options,
-        headers: {
-          "Authorization": `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-          ...(options.headers || {})
-        }
-      });
-      if (!res.ok) {
-        const text = await res.text();
-        throw new Error(`Google API ${res.status}: ${text}`);
-      }
-      return res.status === 204 ? null : res.json();
-    }
-
-    async function driveFetch(url, options = {}) {
-      if (!accessToken) throw new Error("Not signed in");
-      const res = await fetch(url, {
-        ...options,
-        headers: {
-          "Authorization": `Bearer ${accessToken}`,
-          ...(options.headers || {})
-        }
-      });
-      if (!res.ok) {
-        const text = await res.text();
-        throw new Error(`Drive API ${res.status}: ${text}`);
-      }
-      return res;
-    }
-
-    async function saveSettingsToDrive(settings, calendarId = currentCalendarId) {
-      if (!accessToken) return;
-      const payload = JSON.stringify({
-        calendarId,
-        settings,
-        updatedAt: new Date().toISOString()
-      });
-
-      const boundary = "-------314159265358979323846";
-      const metadata = driveConfigFileId
-        ? { name: DRIVE_CONFIG_NAME }
-        : { name: DRIVE_CONFIG_NAME, parents: ["appDataFolder"] };
-
-      const body =
-        `--${boundary}\r\n` +
-        `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
-        `${JSON.stringify(metadata)}\r\n` +
-        `--${boundary}\r\n` +
-        `Content-Type: application/json\r\n\r\n` +
-        `${payload}\r\n` +
-        `--${boundary}--`;
-
-      const url = driveConfigFileId
-        ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(driveConfigFileId)}?uploadType=multipart`
-        : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart";
-
-      const res = await driveFetch(url, {
-        method: driveConfigFileId ? "PATCH" : "POST",
-        headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
-        body
-      });
-      const saved = await res.json();
-      driveConfigFileId = saved.id || driveConfigFileId;
-    }
-
-    async function loadSettingsFromDrive() {
-      if (!accessToken) return;
-      const query = encodeURIComponent(`name='${DRIVE_CONFIG_NAME}' and trashed=false`);
-      const listRes = await driveFetch(
-        `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${query}&fields=files(id,name)`
-      );
-      const { files = [] } = await listRes.json();
-
-      if (!files.length) {
-        driveConfigFileId = null;
-        await saveSettingsToDrive(getSettings(), currentCalendarId);
-        return;
-      }
-
-      driveConfigFileId = files[0].id;
-      const contentRes = await driveFetch(
-        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveConfigFileId)}?alt=media`
-      );
-      const cfg = await contentRes.json();
-
-      if (cfg.settings) {
-        saveSettings(cfg.settings);
-      }
-      if (cfg.calendarId) {
-        currentCalendarId = cfg.calendarId;
-        localStorage.setItem(STORAGE_CAL_KEY, currentCalendarId);
-        const select = document.getElementById("calendar-select");
-        if ([...select.options].some((o) => o.value === currentCalendarId)) {
-          select.value = currentCalendarId;
-        }
-      }
-      renderCalendar();
-    }
-
     async function loadCalendars() {
-      const data = await gapiFetch("https://www.googleapis.com/calendar/v3/users/me/calendarList");
+      const data = await apiGet({ action: "calendars" });
       const select = document.getElementById("calendar-select");
       select.innerHTML = "";
       const items = data.items || [];
@@ -693,24 +589,32 @@
       document.getElementById("refresh-btn").disabled = false;
     }
 
+    async function loadSettingsFromServer() {
+      const cfg = await apiGet({ action: "settings" });
+      if (cfg.settings) saveSettings(cfg.settings);
+      if (cfg.calendarId) {
+        currentCalendarId = cfg.calendarId;
+        localStorage.setItem(STORAGE_CAL_KEY, currentCalendarId);
+        const select = document.getElementById("calendar-select");
+        if ([...select.options].some((o) => o.value === currentCalendarId)) {
+          select.value = currentCalendarId;
+        }
+      }
+      renderCalendar();
+    }
+
     async function loadEvents() {
-      if (!accessToken || !currentCalendarId) return;
       setStatus("Syncing…");
       const today = new Date();
       const start = startOfWeekMonday(today);
       const end = addDays(start, loadedWeeks * 7 + 7);
 
-      const params = new URLSearchParams({
-        singleEvents: "true",
-        orderBy: "startTime",
+      const data = await apiGet({
+        action: "events",
+        calendarId: currentCalendarId,
         timeMin: new Date(start.getFullYear(), start.getMonth(), start.getDate()).toISOString(),
-        timeMax: new Date(end.getFullYear(), end.getMonth(), end.getDate()).toISOString(),
-        maxResults: "2500"
+        timeMax: new Date(end.getFullYear(), end.getMonth(), end.getDate()).toISOString()
       });
-
-      const data = await gapiFetch(
-        `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(currentCalendarId)}/events?${params}`
-      );
 
       eventsByDate = new Map();
       for (const ev of data.items || []) {
@@ -768,19 +672,23 @@
 
     document.getElementById("event-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (!accessToken) return alert("Sign in first.");
-
       const id = document.getElementById("event-id").value;
       const summary = document.getElementById("event-title").value.trim();
       const description = document.getElementById("event-desc").value.trim();
       const startDate = document.getElementById("event-start-date").value;
+      const allDay = allDayCheckbox.checked;
 
-      let body;
-      if (allDayCheckbox.checked) {
-        const [y, m, d] = startDate.split("-").map(Number);
-        const nextDay = toYMD(new Date(y, m - 1, d + 1));
-        body = { summary, description, start: { date: startDate }, end: { date: nextDay } };
-      } else {
+      const payload = {
+        action: id ? "updateEvent" : "createEvent",
+        id,
+        calendarId: currentCalendarId,
+        summary,
+        description,
+        allDay,
+        startDate
+      };
+
+      if (!allDay) {
         const endDate = document.getElementById("event-end-date").value || startDate;
         const startTime = document.getElementById("event-start-time").value;
         const endTime = document.getElementById("event-end-time").value;
@@ -789,22 +697,13 @@
         if (endISO <= startISO) {
           endISO = new Date(new Date(startISO).getTime() + 15 * 60000).toISOString();
         }
-        body = {
-          summary,
-          description,
-          start: { dateTime: startISO },
-          end: { dateTime: endISO }
-        };
+        payload.startISO = startISO;
+        payload.endISO = endISO;
       }
 
       try {
         setStatus(id ? "Updating…" : "Saving…");
-        const base = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(currentCalendarId)}/events`;
-        if (id) {
-          await gapiFetch(`${base}/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) });
-        } else {
-          await gapiFetch(base, { method: "POST", body: JSON.stringify(body) });
-        }
+        await apiPost(payload);
         eventModal.close();
         await loadEvents();
       } catch (err) {
@@ -814,13 +713,10 @@
 
     document.getElementById("delete-event-btn").addEventListener("click", async () => {
       const id = document.getElementById("event-id").value;
-      if (!id || !accessToken) return;
+      if (!id) return;
       try {
         setStatus("Deleting…");
-        await gapiFetch(
-          `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(currentCalendarId)}/events/${encodeURIComponent(id)}`,
-          { method: "DELETE" }
-        );
+        await apiPost({ action: "deleteEvent", calendarId: currentCalendarId, id });
         eventModal.close();
         await loadEvents();
       } catch (err) {
@@ -966,75 +862,21 @@
       coloursModal.close();
       renderCalendar();
       try {
-        setStatus("Saving to Drive…");
-        await saveSettingsToDrive(next, currentCalendarId);
-        setStatus("Saved to Drive");
+        setStatus("Saving settings…");
+        await apiPost({ action: "saveSettings", calendarId: currentCalendarId, settings: next });
+        setStatus("Settings saved");
       } catch (err) {
         setStatus(err.message);
       }
-    });
-
-    async function applySignedInToken(token) {
-      accessToken = token;
-      driveConfigFileId = null;
-      document.getElementById("auth-btn").style.display = "none";
-      document.getElementById("signout-btn").style.display = "inline-block";
-      await loadCalendars();
-      try {
-        await loadSettingsFromDrive();
-      } catch (err) {
-        setStatus(`Drive sync skipped: ${err.message}`);
-      }
-      await loadEvents();
-    }
-
-    async function tryAutoSignIn() {
-      try {
-        setStatus("Connecting…");
-        const res = await fetch(TOKEN_PROXY_URL);
-        const data = await res.json();
-        if (!res.ok || !data.access_token) throw new Error(data.error || "Token refresh failed");
-        await applySignedInToken(data.access_token);
-      } catch {
-        setStatus("Click Sign in");
-      }
-    }
-
-    document.getElementById("auth-btn").addEventListener("click", () => {
-      if (!tokenClient) {
-        tokenClient = google.accounts.oauth2.initTokenClient({
-          client_id: CLIENT_ID,
-          scope: SCOPES,
-          callback: async (resp) => {
-            if (resp.error) {
-              setStatus(`Auth error: ${resp.error}`);
-              return;
-            }
-            await applySignedInToken(resp.access_token);
-          }
-        });
-      }
-      tokenClient.requestAccessToken({ prompt: "" });
-    });
-
-    document.getElementById("signout-btn").addEventListener("click", () => {
-      if (accessToken) google.accounts.oauth2.revoke(accessToken);
-      accessToken = null;
-      driveConfigFileId = null;
-      document.getElementById("auth-btn").style.display = "inline-block";
-      document.getElementById("signout-btn").style.display = "none";
-      document.getElementById("calendar-select").disabled = true;
-      document.getElementById("refresh-btn").disabled = true;
-      setStatus("Signed out");
     });
 
     document.getElementById("calendar-select").addEventListener("change", async (e) => {
       currentCalendarId = e.target.value;
       localStorage.setItem(STORAGE_CAL_KEY, currentCalendarId);
       try {
-        await saveSettingsToDrive(getSettings(), currentCalendarId);
+        await apiPost({ action: "saveSettings", calendarId: currentCalendarId, settings: getSettings() });
       } catch (err) {
-        setStatus(`Drive sync skipped: ${err.message}`);
+        setStatus(err.message);
       }
       await loadEvents();
     });
@@ -1042,14 +884,24 @@
     document.getElementById("refresh-btn").addEventListener("click", loadEvents);
     document.getElementById("load-more-btn").addEventListener("click", async () => {
       loadedWeeks += 4;
-      if (accessToken) await loadEvents();
-      else renderCalendar();
+      await loadEvents();
     });
 
-    populate15MinSelects();
-    renderHeader();
-    renderCalendar();
-    tryAutoSignIn();
+    async function init() {
+      populate15MinSelects();
+      renderHeader();
+      renderCalendar();
+      try {
+        setStatus("Loading…");
+        await loadCalendars();
+        await loadSettingsFromServer();
+        await loadEvents();
+      } catch (err) {
+        setStatus(`Error: ${err.message}`);
+      }
+    }
+
+    init();
   </script>
 </body>
 </html>
