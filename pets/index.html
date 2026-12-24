@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pet & Feeding Tracker</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background-color: #f4f6f9; padding-bottom: 60px; }
+    .tile-card { transition: transform 0.15s ease, box-shadow 0.15s ease; border: none; border-radius: 12px; overflow: hidden; }
+    .tile-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,0.08) !important; }
+    .tile-img { height: 180px; width: 100%; object-fit: cover; background: #e9ecef; }
+    .tile-img-placeholder { height: 180px; width: 100%; background: #e9ecef; display: flex; align-items: center; justify-content: center; color: #adb5bd; font-size: 2.5rem; }
+    .hero-img { max-height: 320px; width: 100%; object-fit: cover; border-radius: 10px; }
+    .badge-overdue { background-color: #fc4a03; color: #fff; }
+    .badge-yesterday { background-color: #fcc203; color: #212529; }
+    .badge-today { background-color: #0d6efd; color: #fff; }
+    .badge-tomorrow { background-color: #74d400; color: #212529; }
+    .badge-upcoming { background-color: #198754; color: #fff; }
+    .badge-none { background-color: #6c757d; color: #fff; }
+    .nav-link.active { font-weight: 600; }
+    .clickable { cursor: pointer; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm mb-3">
+  <div class="container">
+    <a class="navbar-brand fw-bold" href="#" onclick="showView('tiles'); return false;">🐍 Pet Tracker</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="mainNav">
+      <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+        <li class="nav-item"><a class="nav-link active" id="nav-tiles" href="#" onclick="showView('tiles'); return false;">Tiles</a></li>
+        <li class="nav-item"><a class="nav-link" id="nav-feeding" href="#" onclick="showView('feeding'); return false;">Feeding Schedule</a></li>
+        <li class="nav-item"><a class="nav-link" id="nav-feeders" href="#" onclick="showView('feeders'); return false;">Feeders &amp; Re-Order</a></li>
+        <li class="nav-item"><a class="nav-link" id="nav-species" href="#" onclick="showView('species'); return false;">Species</a></li>
+      </ul>
+      <div class="d-flex gap-2 align-items-center">
+        <span id="dbStatusBadge" class="badge bg-warning text-dark">Connecting...</span>
+        <button class="btn btn-outline-light btn-sm" onclick="exportBackup()">Export</button>
+        <label class="btn btn-outline-light btn-sm mb-0 clickable">
+          Import <input type="file" accept=".json" hidden onchange="importBackup(event)">
+        </label>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+
+  <!-- ==================== TILES VIEW (DEFAULT) ==================== -->
+  <div id="view-tiles">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div class="d-flex gap-2 align-items-center flex-wrap">
+        <input type="text" id="tileSearch" class="form-control form-control-sm" style="width: 200px;" placeholder="Search animal or species..." oninput="renderTiles()">
+        <select id="tileCategoryFilter" class="form-select form-select-sm" style="width: 140px;" onchange="renderTiles()">
+          <option value="ALL">All Categories</option>
+          <option value="Snakes">Snakes</option>
+          <option value="Lizards">Lizards</option>
+          <option value="Arachnids">Arachnids</option>
+          <option value="Other">Other</option>
+        </select>
+        <div class="form-check form-switch ms-1 mb-0">
+          <input class="form-check-input" type="checkbox" id="showInactiveToggle" onchange="renderTiles()">
+          <label class="form-check-label small" for="showInactiveToggle">Show Inactive</label>
+        </div>
+      </div>
+      <button class="btn btn-dark btn-sm" onclick="openAnimalModal()">+ Add Animal</button>
+    </div>
+    <div id="tilesGrid" class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3"></div>
+  </div>
+
+  <!-- ==================== ANIMAL DETAIL VIEW ==================== -->
+  <div id="view-animal" class="d-none"></div>
+
+  <!-- ==================== FEEDING SCHEDULE VIEW ==================== -->
+  <div id="view-feeding" class="d-none">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h4 class="mb-0">Feeding Schedule</h4>
+      <button class="btn btn-outline-dark btn-sm" onclick="showView('feeders')">Manage Feeders &amp; Re-Order →</button>
+    </div>
+    <div class="card shadow-sm border-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>Status</th>
+              <th>Animal</th>
+              <th>Species</th>
+              <th>Assigned Feeder</th>
+              <th>Freq (Days)</th>
+              <th>Last Fed</th>
+              <th>Next Due</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody id="feedingTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FEEDERS & RE-ORDER VIEW ==================== -->
+  <div id="view-feeders" class="d-none">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <h4 class="mb-0">Feeders &amp; Re-Order Calculator</h4>
+      <div class="d-flex gap-2 align-items-center">
+        <label class="small fw-bold mb-0 text-nowrap">Plan for next:</label>
+        <input type="number" id="reorderWeeks" class="form-control form-control-sm text-center" style="width: 70px;" value="4" min="1" max="52" oninput="renderFeeders()">
+        <span class="small fw-bold">weeks</span>
+        <button class="btn btn-dark btn-sm ms-2" onclick="openFeederModal()">+ Add Feeder</button>
+      </div>
+    </div>
+
+    <div class="alert alert-info py-2 small">
+      <strong>How re-order is calculated:</strong> For each active animal assigned to a feeder, we calculate <code>ceil((weeks × 7) / feeding_frequency)</code> and subtract your current stock.
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>Feeder</th>
+              <th class="text-center">In Stock</th>
+              <th class="text-center">Assigned Animals</th>
+              <th class="text-center">Needed (<span id="weeksHeaderLabel">4</span> wks)</th>
+              <th class="text-center">To Order</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="feedersTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SPECIES VIEW ==================== -->
+  <div id="view-species" class="d-none">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h4 class="mb-0">Species</h4>
+      <button class="btn btn-dark btn-sm" onclick="openSpeciesModal()">+ Add Species</button>
+    </div>
+    <div class="card shadow-sm border-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>Common Name</th>
+              <th>Scientific Name</th>
+              <th>Category</th>
+              <th class="text-center">Animals</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="speciesTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ==================== MODAL: ANIMAL ADD/EDIT ==================== -->
+<div class="modal fade" id="animalModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="animalModalTitle">Add Animal</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="animalForm" onsubmit="saveAnimal(event)">
+          <input type="hidden" id="a_id">
+          <div class="row g-2">
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Name *</label>
+              <input type="text" class="form-control form-control-sm" id="a_name" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Species *</label>
+              <select class="form-select form-select-sm" id="a_species_id" required></select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Category</label>
+              <select class="form-select form-select-sm" id="a_category">
+                <option value="Snakes">Snakes</option>
+                <option value="Lizards">Lizards</option>
+                <option value="Arachnids">Arachnids</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Sex</label>
+              <select class="form-select form-select-sm" id="a_sex">
+                <option value="Unknown">Unknown</option>
+                <option value="Female">Female</option>
+                <option value="Male">Male</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Status</label>
+              <select class="form-select form-select-sm" id="a_state">
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Morph</label>
+              <input type="text" class="form-control form-control-sm" id="a_morph">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Date of Birth</label>
+              <input type="date" class="form-control form-control-sm" id="a_dob">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Date Obtained</label>
+              <input type="date" class="form-control form-control-sm" id="a_obtained">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Assigned Feeder</label>
+              <select class="form-select form-select-sm" id="a_feeder_id"></select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Feeding Frequency (days)</label>
+              <input type="number" class="form-control form-control-sm" id="a_freq" value="7" min="1" max="365">
+            </div>
+            <div class="col-md-12">
+              <label class="form-label small fw-bold">Image Path or URL (e.g. images/snake1.jpg)</label>
+              <input type="text" class="form-control form-control-sm" id="a_image" placeholder="images/pet.jpg or https://...">
+            </div>
+            <div class="col-md-12">
+              <label class="form-label small fw-bold">Notes (sheds, temperament, etc.)</label>
+              <textarea class="form-control form-control-sm" id="a_notes" rows="3"></textarea>
+            </div>
+          </div>
+          <div class="mt-3 text-end">
+            <button type="button" class="btn btn-danger btn-sm me-auto d-none" id="a_delete_btn" onclick="deleteAnimal()">Delete</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-dark btn-sm px-4">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: LOG / EDIT FEEDING ==================== -->
+<div class="modal fade" id="feedingModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="feedingModalTitle">Log Feeding</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="feedingForm" onsubmit="saveFeeding(event)">
+          <input type="hidden" id="f_id">
+          <input type="hidden" id="f_animal_id">
+          <div class="mb-2">
+            <label class="form-label small fw-bold">Date Fed *</label>
+            <input type="date" class="form-control form-control-sm" id="f_date_fed" required onchange="autoCalcNextFeeding()">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-bold">Food Item</label>
+            <input type="text" class="form-control form-control-sm" id="f_food_item">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-bold">Response</label>
+            <select class="form-select form-select-sm" id="f_response">
+              <option value="Accepted">Accepted</option>
+              <option value="Assist">Assist</option>
+              <option value="Refused">Refused</option>
+              <option value="Regurgitated">Regurgitated</option>
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-bold">Next Feeding Date *</label>
+            <input type="date" class="form-control form-control-sm" id="f_date_next" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-bold">Note</label>
+            <textarea class="form-control form-control-sm" id="f_note" rows="2"></textarea>
+          </div>
+          <div class="form-check mb-3" id="f_decrement_wrap">
+            <input class="form-check-input" type="checkbox" id="f_decrement_stock" checked>
+            <label class="form-check-label small" for="f_decrement_stock">Deduct 1 from assigned feeder stock</label>
+          </div>
+          <div class="text-end">
+            <button type="button" class="btn btn-danger btn-sm d-none" id="f_delete_btn" onclick="deleteFeeding()">Delete</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-dark btn-sm px-4">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: FEEDER ADD/EDIT ==================== -->
+<div class="modal fade" id="feederModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="feederModalTitle">Add Feeder</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="feederForm" onsubmit="saveFeeder(event)">
+          <input type="hidden" id="fd_id">
+          <div class="mb-2">
+            <label class="form-label small fw-bold">Feeder Name * (e.g. Medium Mouse, Small Rat)</label>
+            <input type="text" class="form-control form-control-sm" id="fd_name" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-bold">Current Stock Amount</label>
+            <input type="number" class="form-control form-control-sm" id="fd_amount" value="0" min="0">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-bold">Note</label>
+            <textarea class="form-control form-control-sm" id="fd_note" rows="2"></textarea>
+          </div>
+          <div class="text-end mt-3">
+            <button type="button" class="btn btn-danger btn-sm d-none" id="fd_delete_btn" onclick="deleteFeeder()">Delete</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-dark btn-sm px-4">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: SPECIES ADD/EDIT ==================== -->
+<div class="modal fade" id="speciesModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="speciesModalTitle">Add Species</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="speciesForm" onsubmit="saveSpecies(event)">
+          <input type="hidden" id="s_id">
+          <div class="mb-2">
+            <label class="form-label small fw-bold">Common Name *</label>
+            <input type="text" class="form-control form-control-sm" id="s_common" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-bold">Scientific Name</label>
+            <input type="text" class="form-control form-control-sm" id="s_scientific">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-bold">Category</label>
+            <select class="form-select form-select-sm" id="s_category">
+              <option value="Snakes">Snakes</option>
+              <option value="Lizards">Lizards</option>
+              <option value="Arachnids">Arachnids</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="text-end mt-3">
+            <button type="button" class="btn btn-danger btn-sm d-none" id="s_delete_btn" onclick="deleteSpecies()">Delete</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-dark btn-sm px-4">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+  import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBxKv-xXahSO2TEtwVwXTfU1eJ1ZsaaMAc",
+    authDomain: "tasks-de4d9.firebaseapp.com",
+    databaseURL: "https://tasks-de4d9-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "tasks-de4d9",
+    storageBucket: "tasks-de4d9.firebasestorage.app",
+    messagingSenderId: "908733856196",
+    appId: "1:908733856196:web:b8d268a692a0e079be4c91"
+  };
+
+  const LOCAL_DB_KEY = 'pet_tracker_db_v1';
+  const fbApp = initializeApp(firebaseConfig);
+  const rtdb = getDatabase(fbApp);
+  const auth = getAuth(fbApp);
+  const petDataRef = ref(rtdb, 'petTrackerData');
+
+  let fbReady = false;
+  let currentView = 'tiles';
+  let currentAnimalId = null;
+
+  function normalizeList(val) {
+    if (!val) return [];
+    if (Array.isArray(val)) return val.filter(item => item !== null && item !== undefined);
+    if (typeof val === 'object') return Object.values(val).filter(item => item !== null && item !== undefined);
+    return [];
+  }
+
+  let db = {
+    species: [
+      { id: 'sp1', common: 'Western Hognose', scientific: 'Heterodon nasicus', category: 'Snakes' },
+      { id: 'sp2', common: 'Ball Python', scientific: 'Python regius', category: 'Snakes' },
+      { id: 'sp3', common: 'Corn Snake', scientific: 'Pantherophis guttatus', category: 'Snakes' },
+      { id: 'sp4', common: 'Boa Constrictor', scientific: 'Boa constrictor', category: 'Snakes' }
+    ],
+    feeders: [
+      { id: 'fd1', name: 'Pinky Mouse', amount: 10, note: '' },
+      { id: 'fd2', name: 'Fuzzy Mouse', amount: 8, note: '' },
+      { id: 'fd3', name: 'Small Rat', amount: 6, note: '' }
+    ],
+    animals: [],
+    feedings: []
+  };
+
+  function uid(prefix) {
+    return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function todayStr() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function addDays(dateStr, days) {
+    const d = new Date(dateStr + 'T00:00:00');
+    d.setDate(d.getDate() + Number(days || 7));
+    return d.toISOString().slice(0, 10);
+  }
+
+  function getLastFeeding(animalId) {
+    const list = db.feedings.filter(f => f.animal_id === animalId).sort((a, b) => b.date_fed.localeCompare(a.date_fed));
+    return list[0] || null;
+  }
+
+  function getFeedingStatus(animalId) {
+    const last = getLastFeeding(animalId);
+    if (!last || !last.date_next) return { text: 'No feedings', cls: 'badge-none', diff: 9999, last: null };
+    const today = new Date(todayStr() + 'T00:00:00');
+    const next = new Date(last.date_next + 'T00:00:00');
+    const diff = Math.round((next - today) / 86400000);
+    if (diff < -1) return { text: `${Math.abs(diff)}d overdue`, cls: 'badge-overdue', diff, last };
+    if (diff === -1) return { text: 'Yesterday', cls: 'badge-yesterday', diff, last };
+    if (diff === 0) return { text: 'Today', cls: 'badge-today', diff, last };
+    if (diff === 1) return { text: 'Tomorrow', cls: 'badge-tomorrow', diff, last };
+    return { text: `In ${diff}d`, cls: 'badge-upcoming', diff, last };
+  }
+
+  function sexIcon(sex) {
+    if (sex === 'Male') return '<span style="color:#0d6efd;font-weight:bold;">♂</span>';
+    if (sex === 'Female') return '<span style="color:#d63384;font-weight:bold;">♀</span>';
+    return '<span class="text-muted">?</span>';
+  }
+
+  function initStorage() {
+    const localData = localStorage.getItem(LOCAL_DB_KEY);
+    if (localData) {
+      try {
+        const parsed = JSON.parse(localData);
+        db.species = normalizeList(parsed.species);
+        db.feeders = normalizeList(parsed.feeders);
+        db.animals = normalizeList(parsed.animals);
+        db.feedings = normalizeList(parsed.feedings);
+      } catch (e) {}
+    }
+    showView('tiles');
+
+    signInAnonymously(auth).then(() => {
+      onValue(petDataRef, (snapshot) => {
+        fbReady = true;
+        if (snapshot.exists()) {
+          const val = snapshot.val() || {};
+          db.species = normalizeList(val.species);
+          db.feeders = normalizeList(val.feeders);
+          db.animals = normalizeList(val.animals);
+          db.feedings = normalizeList(val.feedings);
+          localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(db));
+        } else {
+          set(petDataRef, db);
+        }
+        document.getElementById('dbStatusBadge').className = 'badge bg-success';
+        document.getElementById('dbStatusBadge').textContent = 'Firebase Synced';
+        if (currentView === 'animal' && currentAnimalId) renderAnimalDetail(currentAnimalId);
+        else showView(currentView);
+      }, (error) => {
+        console.error(error);
+        document.getElementById('dbStatusBadge').className = 'badge bg-danger';
+        document.getElementById('dbStatusBadge').textContent = 'Firebase Error (Local)';
+      });
+    }).catch((error) => {
+      console.error('Silent login failed:', error);
+      document.getElementById('dbStatusBadge').className = 'badge bg-danger';
+      document.getElementById('dbStatusBadge').textContent = 'Auth Error (Local)';
+    });
+  }
+
+  async function persist() {
+    localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(db));
+    if (fbReady) {
+      try {
+        await set(petDataRef, db);
+      } catch (e) {
+        console.error('Firebase save failed:', e);
+      }
+    }
+  }
+
+  window.showView = function(view, animalId = null) {
+    currentView = view;
+    currentAnimalId = animalId;
+    ['tiles', 'animal', 'feeding', 'feeders', 'species'].forEach(v => {
+      document.getElementById('view-' + v).classList.toggle('d-none', v !== view);
+      const nav = document.getElementById('nav-' + v);
+      if (nav) nav.classList.toggle('active', v === view);
+    });
+    if (view === 'tiles') renderTiles();
+    if (view === 'animal') renderAnimalDetail(animalId);
+    if (view === 'feeding') renderFeeding();
+    if (view === 'feeders') renderFeeders();
+    if (view === 'species') renderSpecies();
+    window.scrollTo(0, 0);
+  };
+
+  window.renderTiles = function() {
+    const q = (document.getElementById('tileSearch').value || '').toLowerCase();
+    const cat = document.getElementById('tileCategoryFilter').value;
+    const showInactive = document.getElementById('showInactiveToggle').checked;
+
+    const list = db.animals.filter(a => {
+      if (!showInactive && a.state !== 'Active') return false;
+      if (cat !== 'ALL' && a.category !== cat) return false;
+      const sp = db.species.find(s => s.id === a.species_id);
+      const text = `${a.name} ${a.morph || ''} ${sp?.common || ''} ${sp?.scientific || ''}`.toLowerCase();
+      return text.includes(q);
+    }).sort((a, b) => a.name.localeCompare(b.name));
+
+    const grid = document.getElementById('tilesGrid');
+    if (!list.length) {
+      grid.innerHTML = `<div class="col-12"><div class="alert alert-light border text-center py-5">No animals found. Click <strong>+ Add Animal</strong> to get started!</div></div>`;
+      return;
+    }
+
+    grid.innerHTML = list.map(a => {
+      const sp = db.species.find(s => s.id === a.species_id);
+      const st = getFeedingStatus(a.id);
+      const feeder = db.feeders.find(f => f.id === a.feeder_id);
+      return `
+        <div class="col">
+          <div class="card tile-card shadow-sm h-100 ${a.state !== 'Active' ? 'opacity-75' : ''}">
+            <div class="clickable" onclick="showView('animal', '${a.id}')">
+              ${a.image ? `<img src="${a.image}" class="tile-img" onerror="this.outerHTML='<div class=\\'tile-img-placeholder\\'>🐍</div>'">` : `<div class="tile-img-placeholder">🐍</div>`}
+            </div>
+            <div class="card-body p-2 d-flex flex-column">
+              <div class="d-flex justify-content-between align-items-start">
+                <h6 class="mb-0 clickable fw-bold" onclick="showView('animal', '${a.id}')">${a.name} ${sexIcon(a.sex)}</h6>
+                <span class="badge ${st.cls}" style="font-size: 0.7rem;">${st.text}</span>
+              </div>
+              <div class="small text-muted">${sp ? sp.common : 'Unknown species'}</div>
+              ${a.morph ? `<div class="small text-secondary fst-italic">${a.morph}</div>` : ''}
+              <div class="mt-auto pt-2 d-flex justify-content-between align-items-center border-top mt-2">
+                <small class="text-muted">${feeder ? feeder.name : 'No feeder'} (${a.freq || 7}d)</small>
+                <button class="btn btn-outline-success btn-sm py-0 px-2" onclick="openFeedingModal(null, '${a.id}')">+ Feed</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  };
+
+  function renderAnimalDetail(id) {
+    const a = db.animals.find(x => x.id === id);
+    if (!a) return showView('tiles');
+    const sp = db.species.find(s => s.id === a.species_id);
+    const feeder = db.feeders.find(f => f.id === a.feeder_id);
+    const st = getFeedingStatus(a.id);
+    const feedings = db.feedings.filter(f => f.animal_id === a.id).sort((x, y) => y.date_fed.localeCompare(x.date_fed));
+
+    document.getElementById('view-animal').innerHTML = `
+      <div class="mb-3 d-flex justify-content-between align-items-center">
+        <button class="btn btn-outline-secondary btn-sm" onclick="showView('tiles')">← Back to Tiles</button>
+        <div class="d-flex gap-2">
+          <button class="btn btn-success btn-sm" onclick="openFeedingModal(null, '${a.id}')">+ Log Feeding</button>
+          <button class="btn btn-dark btn-sm" onclick="openAnimalModal('${a.id}')">Edit Animal</button>
+        </div>
+      </div>
+
+      <div class="card shadow-sm border-0 mb-3">
+        <div class="card-body">
+          <div class="row g-3 align-items-center">
+            <div class="col-md-4">
+              ${a.image ? `<img src="${a.image}" class="hero-img shadow-sm" onerror="this.style.display='none'">` : `<div class="tile-img-placeholder rounded">🐍</div>`}
+            </div>
+            <div class="col-md-8">
+              <div class="d-flex align-items-center gap-2 mb-1">
+                <h3 class="mb-0">${a.name} ${sexIcon(a.sex)}</h3>
+                <span class="badge ${st.cls}">${st.text}</span>
+                ${a.state !== 'Active' ? `<span class="badge bg-secondary">${a.state}</span>` : ''}
+              </div>
+              <p class="text-muted mb-2">${sp ? `${sp.common} <em>(${sp.scientific || ''})</em>` : ''} • ${a.category}</p>
+              <div class="row small g-2">
+                <div class="col-6 col-sm-4"><strong>Morph:</strong> ${a.morph || '-'}</div>
+                <div class="col-6 col-sm-4"><strong>DOB:</strong> ${a.dob || '-'}</div>
+                <div class="col-6 col-sm-4"><strong>Obtained:</strong> ${a.obtained || '-'}</div>
+                <div class="col-6 col-sm-4"><strong>Feeder:</strong> ${feeder ? feeder.name : '-'}</div>
+                <div class="col-6 col-sm-4"><strong>Frequency:</strong> Every ${a.freq || 7} days</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-lg-8">
+          <div class="card shadow-sm border-0">
+            <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+              <span>Feeding History (${feedings.length})</span>
+              <button class="btn btn-outline-success btn-sm py-0" onclick="openFeedingModal(null, '${a.id}')">+ Add</button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-sm table-hover mb-0 small">
+                <thead class="table-light">
+                  <tr><th>Date Fed</th><th>Food Item</th><th>Response</th><th>Next Due</th><th>Note</th><th></th></tr>
+                </thead>
+                <tbody>
+                  ${feedings.length ? feedings.map(f => `
+                    <tr>
+                      <td>${f.date_fed}</td>
+                      <td>${f.food_item || '-'}</td>
+                      <td><span class="badge ${f.response === 'Accepted' ? 'bg-success' : f.response === 'Refused' ? 'bg-warning text-dark' : 'bg-danger'}">${f.response}</span></td>
+                      <td>${f.date_next || '-'}</td>
+                      <td>${f.note || ''}</td>
+                      <td class="text-end"><button class="btn btn-link btn-sm p-0" onclick="openFeedingModal('${f.id}', '${a.id}')">Edit</button></td>
+                    </tr>
+                  `).join('') : '<tr><td colspan="6" class="text-center text-muted py-3">No feedings logged yet.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-4">
+          <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white fw-bold">Notes (Sheds, etc.)</div>
+            <div class="card-body small" style="white-space: pre-wrap;">${a.notes || '<span class="text-muted">No notes yet. Click Edit Animal to add notes.</span>'}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  window.renderFeeding = function() {
+    const active = db.animals.filter(a => a.state === 'Active').map(a => ({
+      animal: a,
+      status: getFeedingStatus(a.id)
+    })).sort((x, y) => x.status.diff - y.status.diff);
+
+    const tbody = document.getElementById('feedingTableBody');
+    if (!active.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">No active animals yet.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = active.map(({ animal: a, status: st }) => {
+      const sp = db.species.find(s => s.id === a.species_id);
+      const fd = db.feeders.find(f => f.id === a.feeder_id);
+      return `
+        <tr>
+          <td><span class="badge ${st.cls}">${st.text}</span></td>
+          <td><a href="#" class="fw-bold text-decoration-none" onclick="showView('animal', '${a.id}'); return false;">${a.name}</a></td>
+          <td>${sp ? sp.common : '-'}</td>
+          <td>${fd ? fd.name : '<span class="text-muted">None</span>'}</td>
+          <td>${a.freq || 7}d</td>
+          <td>${st.last ? st.last.date_fed : '-'}</td>
+          <td>${st.last ? st.last.date_next : '-'}</td>
+          <td class="text-end"><button class="btn btn-success btn-sm py-0" onclick="openFeedingModal(null, '${a.id}')">+ Feed</button></td>
+        </tr>
+      `;
+    }).join('');
+  };
+
+  window.renderFeeders = function() {
+    const weeks = Math.max(1, Number(document.getElementById('reorderWeeks').value) || 4);
+    document.getElementById('weeksHeaderLabel').textContent = weeks;
+    const days = weeks * 7;
+
+    const tbody = document.getElementById('feedersTableBody');
+    if (!db.feeders.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">No feeders yet. Click + Add Feeder.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = db.feeders.sort((a, b) => a.name.localeCompare(b.name)).map(fd => {
+      const assigned = db.animals.filter(a => a.state === 'Active' && a.feeder_id === fd.id);
+      const needed = assigned.reduce((sum, a) => sum + Math.ceil(days / Math.max(1, Number(a.freq) || 7)), 0);
+      const stock = Number(fd.amount) || 0;
+      const toOrder = Math.max(0, needed - stock);
+      const breakdown = assigned.map(a => `${a.name} (every ${a.freq || 7}d = ${Math.ceil(days / Math.max(1, Number(a.freq) || 7))})`).join(', ');
+
+      return `
+        <tr class="${needed > 0 ? 'fw-semibold' : 'text-muted'}">
+          <td>
+            <div>${fd.name}</div>
+            ${fd.note ? `<small class="text-muted fw-normal">${fd.note}</small>` : ''}
+            ${breakdown ? `<div class="text-muted fw-normal" style="font-size:0.75rem;">${breakdown}</div>` : ''}
+          </td>
+          <td class="text-center">
+            <button class="btn btn-outline-secondary btn-sm py-0 px-1" onclick="adjustStock('${fd.id}', -1)">-</button>
+            <span class="mx-2">${stock}</span>
+            <button class="btn btn-outline-secondary btn-sm py-0 px-1" onclick="adjustStock('${fd.id}', 1)">+</button>
+          </td>
+          <td class="text-center">${assigned.length}</td>
+          <td class="text-center">${needed}</td>
+          <td class="text-center">${toOrder > 0 ? `<span class="badge bg-danger fs-6">${toOrder}</span>` : '<span class="badge bg-success">OK</span>'}</td>
+          <td class="text-end"><button class="btn btn-link btn-sm p-0" onclick="openFeederModal('${fd.id}')">Edit</button></td>
+        </tr>
+      `;
+    }).join('');
+  };
+
+  window.adjustStock = async function(id, delta) {
+    const fd = db.feeders.find(f => f.id === id);
+    if (!fd) return;
+    fd.amount = Math.max(0, (Number(fd.amount) || 0) + delta);
+    await persist();
+    renderFeeders();
+  };
+
+  window.renderSpecies = function() {
+    const tbody = document.getElementById('speciesTableBody');
+    tbody.innerHTML = db.species.sort((a, b) => a.common.localeCompare(b.common)).map(s => {
+      const count = db.animals.filter(a => a.species_id === s.id).length;
+      return `
+        <tr>
+          <td class="fw-semibold">${s.common}</td>
+          <td class="fst-italic text-muted">${s.scientific || '-'}</td>
+          <td>${s.category}</td>
+          <td class="text-center">${count}</td>
+          <td class="text-end"><button class="btn btn-link btn-sm p-0" onclick="openSpeciesModal('${s.id}')">Edit</button></td>
+        </tr>
+      `;
+    }).join('');
+  };
+
+  // ==================== MODALS & CRUD ====================
+  window.openAnimalModal = function(id = null) {
+    const a = id ? db.animals.find(x => x.id === id) : null;
+    document.getElementById('animalModalTitle').textContent = a ? `Edit ${a.name}` : 'Add Animal';
+    document.getElementById('a_id').value = a ? a.id : '';
+    document.getElementById('a_name').value = a ? a.name : '';
+    document.getElementById('a_category').value = a ? a.category : 'Snakes';
+    document.getElementById('a_sex').value = a ? a.sex : 'Unknown';
+    document.getElementById('a_state').value = a ? a.state : 'Active';
+    document.getElementById('a_morph').value = a ? (a.morph || '') : '';
+    document.getElementById('a_dob').value = a ? (a.dob || '') : '';
+    document.getElementById('a_obtained').value = a ? (a.obtained || '') : '';
+    document.getElementById('a_freq').value = a ? (a.freq || 7) : 7;
+    document.getElementById('a_image').value = a ? (a.image || '') : '';
+    document.getElementById('a_notes').value = a ? (a.notes || '') : '';
+
+    document.getElementById('a_species_id').innerHTML = db.species.map(s =>
+      `<option value="${s.id}" ${a?.species_id === s.id ? 'selected' : ''}>${s.common}${s.scientific ? ` (${s.scientific})` : ''}</option>`
+    ).join('');
+
+    document.getElementById('a_feeder_id').innerHTML = '<option value="">— None —</option>' + db.feeders.map(f =>
+      `<option value="${f.id}" ${a?.feeder_id === f.id ? 'selected' : ''}>${f.name}</option>`
+    ).join('');
+
+    document.getElementById('a_delete_btn').classList.toggle('d-none', !a);
+    new bootstrap.Modal(document.getElementById('animalModal')).show();
+  };
+
+  window.saveAnimal = async function(e) {
+    e.preventDefault();
+    const id = document.getElementById('a_id').value;
+    const obj = {
+      id: id || uid('an'),
+      name: document.getElementById('a_name').value.trim(),
+      species_id: document.getElementById('a_species_id').value,
+      category: document.getElementById('a_category').value,
+      sex: document.getElementById('a_sex').value,
+      state: document.getElementById('a_state').value,
+      morph: document.getElementById('a_morph').value.trim(),
+      dob: document.getElementById('a_dob').value,
+      obtained: document.getElementById('a_obtained').value,
+      feeder_id: document.getElementById('a_feeder_id').value,
+      freq: Number(document.getElementById('a_freq').value) || 7,
+      image: document.getElementById('a_image').value.trim(),
+      notes: document.getElementById('a_notes').value
+    };
+    if (id) {
+      const idx = db.animals.findIndex(x => x.id === id);
+      if (idx > -1) db.animals[idx] = obj;
+    } else {
+      db.animals.push(obj);
+    }
+    await persist();
+    bootstrap.Modal.getInstance(document.getElementById('animalModal')).hide();
+    if (currentView === 'animal') renderAnimalDetail(obj.id);
+    else showView(currentView);
+  };
+
+  window.deleteAnimal = async function() {
+    const id = document.getElementById('a_id').value;
+    if (!confirm('Delete this animal and its feeding history?')) return;
+    db.animals = db.animals.filter(a => a.id !== id);
+    db.feedings = db.feedings.filter(f => f.animal_id !== id);
+    await persist();
+    bootstrap.Modal.getInstance(document.getElementById('animalModal')).hide();
+    showView('tiles');
+  };
+
+  window.openFeedingModal = function(feedingId = null, animalId = null) {
+    const f = feedingId ? db.feedings.find(x => x.id === feedingId) : null;
+    const a = db.animals.find(x => x.id === (f ? f.animal_id : animalId));
+    const fd = a && a.feeder_id ? db.feeders.find(x => x.id === a.feeder_id) : null;
+
+    document.getElementById('feedingModalTitle').textContent = f ? 'Edit Feeding' : `Log Feeding: ${a ? a.name : ''}`;
+    document.getElementById('f_id').value = f ? f.id : '';
+    document.getElementById('f_animal_id').value = a ? a.id : '';
+    document.getElementById('f_date_fed').value = f ? f.date_fed : todayStr();
+    document.getElementById('f_food_item').value = f ? (f.food_item || '') : (fd ? fd.name : '');
+    document.getElementById('f_response').value = f ? f.response : 'Accepted';
+    document.getElementById('f_date_next').value = f ? f.date_next : addDays(todayStr(), a ? a.freq : 7);
+    document.getElementById('f_note').value = f ? (f.note || '') : '';
+    document.getElementById('f_delete_btn').classList.toggle('d-none', !f);
+    document.getElementById('f_decrement_wrap').classList.toggle('d-none', !!f || !fd);
+    new bootstrap.Modal(document.getElementById('feedingModal')).show();
+  };
+
+  window.autoCalcNextFeeding = function() {
+    const a = db.animals.find(x => x.id === document.getElementById('f_animal_id').value);
+    const dateFed = document.getElementById('f_date_fed').value;
+    if (a && dateFed) {
+      document.getElementById('f_date_next').value = addDays(dateFed, a.freq || 7);
+    }
+  };
+
+  window.saveFeeding = async function(e) {
+    e.preventDefault();
+    const id = document.getElementById('f_id').value;
+    const animalId = document.getElementById('f_animal_id').value;
+    const obj = {
+      id: id || uid('feed'),
+      animal_id: animalId,
+      date_fed: document.getElementById('f_date_fed').value,
+      food_item: document.getElementById('f_food_item').value.trim(),
+      response: document.getElementById('f_response').value,
+      date_next: document.getElementById('f_date_next').value,
+      note: document.getElementById('f_note').value.trim()
+    };
+    if (id) {
+      const idx = db.feedings.findIndex(x => x.id === id);
+      if (idx > -1) db.feedings[idx] = obj;
+    } else {
+      db.feedings.push(obj);
+      if (document.getElementById('f_decrement_stock').checked) {
+        const a = db.animals.find(x => x.id === animalId);
+        const fd = a && a.feeder_id ? db.feeders.find(x => x.id === a.feeder_id) : null;
+        if (fd && fd.amount > 0) fd.amount = Number(fd.amount) - 1;
+      }
+    }
+    await persist();
+    bootstrap.Modal.getInstance(document.getElementById('feedingModal')).hide();
+    if (currentView === 'animal') renderAnimalDetail(animalId);
+    else showView(currentView);
+  };
+
+  window.deleteFeeding = async function() {
+    const id = document.getElementById('f_id').value;
+    const animalId = document.getElementById('f_animal_id').value;
+    if (!confirm('Delete this feeding entry?')) return;
+    db.feedings = db.feedings.filter(f => f.id !== id);
+    await persist();
+    bootstrap.Modal.getInstance(document.getElementById('feedingModal')).hide();
+    if (currentView === 'animal') renderAnimalDetail(animalId);
+    else showView(currentView);
+  };
+
+  window.openFeederModal = function(id = null) {
+    const fd = id ? db.feeders.find(x => x.id === id) : null;
+    document.getElementById('feederModalTitle').textContent = fd ? `Edit ${fd.name}` : 'Add Feeder';
+    document.getElementById('fd_id').value = fd ? fd.id : '';
+    document.getElementById('fd_name').value = fd ? fd.name : '';
+    document.getElementById('fd_amount').value = fd ? (fd.amount || 0) : 0;
+    document.getElementById('fd_note').value = fd ? (fd.note || '') : '';
+    document.getElementById('fd_delete_btn').classList.toggle('d-none', !fd);
+    new bootstrap.Modal(document.getElementById('feederModal')).show();
+  };
+
+  window.saveFeeder = async function(e) {
+    e.preventDefault();
+    const id = document.getElementById('fd_id').value;
+    const obj = {
+      id: id || uid('fd'),
+      name: document.getElementById('fd_name').value.trim(),
+      amount: Number(document.getElementById('fd_amount').value) || 0,
+      note: document.getElementById('fd_note').value.trim()
+    };
+    if (id) {
+      const idx = db.feeders.findIndex(x => x.id === id);
+      if (idx > -1) db.feeders[idx] = obj;
+    } else {
+      db.feeders.push(obj);
+    }
+    await persist();
+    bootstrap.Modal.getInstance(document.getElementById('feederModal')).hide();
+    renderFeeders();
+  };
+
+  window.deleteFeeder = async function() {
+    const id = document.getElementById('fd_id').value;
+    if (!confirm('Delete this feeder?')) return;
+    db.feeders = db.feeders.filter(f => f.id !== id);
+    db.animals.forEach(a => { if (a.feeder_id === id) a.feeder_id = ''; });
+    await persist();
+    bootstrap.Modal.getInstance(document.getElementById('feederModal')).hide();
+    renderFeeders();
+  };
+
+  window.openSpeciesModal = function(id = null) {
+    const s = id ? db.species.find(x => x.id === id) : null;
+    document.getElementById('speciesModalTitle').textContent = s ? `Edit ${s.common}` : 'Add Species';
+    document.getElementById('s_id').value = s ? s.id : '';
+    document.getElementById('s_common').value = s ? s.common : '';
+    document.getElementById('s_scientific').value = s ? (s.scientific || '') : '';
+    document.getElementById('s_category').value = s ? s.category : 'Snakes';
+    document.getElementById('s_delete_btn').classList.toggle('d-none', !s);
+    new bootstrap.Modal(document.getElementById('speciesModal')).show();
+  };
+
+  window.saveSpecies = async function(e) {
+    e.preventDefault();
+    const id = document.getElementById('s_id').value;
+    const obj = {
+      id: id || uid('sp'),
+      common: document.getElementById('s_common').value.trim(),
+      scientific: document.getElementById('s_scientific').value.trim(),
+      category: document.getElementById('s_category').value
+    };
+    if (id) {
+      const idx = db.species.findIndex(x => x.id === id);
+      if (idx > -1) db.species[idx] = obj;
+    } else {
+      db.species.push(obj);
+    }
+    await persist();
+    bootstrap.Modal.getInstance(document.getElementById('speciesModal')).hide();
+    renderSpecies();
+  };
+
+  window.deleteSpecies = async function() {
+    const id = document.getElementById('s_id').value;
+    if (db.animals.some(a => a.species_id === id)) {
+      alert('Cannot delete species that still has animals assigned.');
+      return;
+    }
+    if (!confirm('Delete this species?')) return;
+    db.species = db.species.filter(s => s.id !== id);
+    await persist();
+    bootstrap.Modal.getInstance(document.getElementById('speciesModal')).hide();
+    renderSpecies();
+  };
+
+  // ==================== BACKUP ====================
+
+  window.exportBackup = function() {
+    const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'pet_tracker_backup.json';
+    a.click();
+  };
+
+  window.importBackup = function(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async e => {
+      try {
+        const parsed = JSON.parse(e.target.result);
+        if (parsed.animals && parsed.species && parsed.feeders && parsed.feedings) {
+          db = parsed;
+          await persist();
+          showView('tiles');
+          alert('Backup imported!');
+        } else {
+          alert('Invalid backup file.');
+        }
+      } catch (err) {
+        alert('Error reading JSON file.');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  initStorage();
+</script>
+</body>
+</html>
