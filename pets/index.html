@@ -3,15 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pet & Feeding Tracker</title>
+  <title>Pet Tracker</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <style>
     body { background-color: #f4f6f9; padding-bottom: 60px; }
+    body.customer-mode { background-color: #ffffff !important; padding-bottom: 20px; }
     .tile-card { transition: transform 0.15s ease, box-shadow 0.15s ease; border: none; border-radius: 12px; overflow: hidden; }
     .tile-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,0.08) !important; }
     .tile-img { height: 180px; width: 100%; object-fit: cover; background: #e9ecef; }
     .tile-img-placeholder { height: 180px; width: 100%; background: #e9ecef; display: flex; align-items: center; justify-content: center; color: #adb5bd; font-size: 2.5rem; }
-    .hero-img { max-height: 320px; width: 100%; object-fit: cover; border-radius: 10px; }
+    .hero-img { max-height: 320px; width: 100%; object-fit: contain; border-radius: 10px; background: #ffffff; }
     .badge-overdue { background-color: #fc4a03; color: #fff; }
     .badge-yesterday { background-color: #fcc203; color: #212529; }
     .badge-today { background-color: #0d6efd; color: #fff; }
@@ -20,60 +21,86 @@
     .badge-none { background-color: #6c757d; color: #fff; }
     .nav-link.active { font-weight: 600; }
     .clickable { cursor: pointer; }
+    .status-dot {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot-green { background-color: #2ecc71; box-shadow: 0 0 6px rgba(46, 204, 113, 0.7); }
+    .dot-red { background-color: #e74c3c; box-shadow: 0 0 6px rgba(231, 76, 60, 0.7); }
+    .dot-yellow { background-color: #f1c40f; }
+
+    .customer-sheet {
+      background-color: #ffffff !important;
+      color: #111111;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    .customer-sheet .card,
+    .customer-sheet .card-header,
+    .customer-sheet .card-body,
+    .customer-sheet .table,
+    .customer-sheet .table th,
+    .customer-sheet .table td {
+      background-color: #ffffff !important;
+    }
+    @media print {
+      body { background-color: #ffffff !important; padding: 0 !important; }
+      #mainNavbar, .no-print { display: none !important; }
+      .card { box-shadow: none !important; border: 1px solid #dee2e6 !important; }
+    }
   </style>
 </head>
 <body>
 
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm mb-3">
-  <div class="container">
-    <a class="navbar-brand fw-bold" href="#" onclick="showView('tiles'); return false;">🐍 Pet Tracker</a>
+<nav id="mainNavbar" class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm mb-3">
+  <div class="container-fluid px-3">
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
       <span class="navbar-toggler-icon"></span>
     </button>
     <div class="collapse navbar-collapse" id="mainNav">
-      <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+      <ul class="navbar-nav me-auto mb-2 mb-lg-0 align-items-lg-center">
         <li class="nav-item"><a class="nav-link active" id="nav-tiles" href="#" onclick="showView('tiles'); return false;">Tiles</a></li>
         <li class="nav-item"><a class="nav-link" id="nav-feeding" href="#" onclick="showView('feeding'); return false;">Feeding Schedule</a></li>
         <li class="nav-item"><a class="nav-link" id="nav-feeders" href="#" onclick="showView('feeders'); return false;">Feeders &amp; Re-Order</a></li>
         <li class="nav-item"><a class="nav-link" id="nav-species" href="#" onclick="showView('species'); return false;">Species</a></li>
+        <li class="nav-item"><a class="nav-link" href="#" onclick="openOptionsModal(); return false;">Options</a></li>
       </ul>
-      <div class="d-flex gap-2 align-items-center">
-        <span id="dbStatusBadge" class="badge bg-warning text-dark">Connecting...</span>
-        <button class="btn btn-outline-light btn-sm" onclick="exportBackup()">Export</button>
-        <label class="btn btn-outline-light btn-sm mb-0 clickable">
-          Import <input type="file" accept=".json" hidden onchange="importBackup(event)">
-        </label>
-      </div>
-    </div>
-  </div>
-</nav>
 
-<div class="container">
-
-  <!-- ==================== TILES VIEW (DEFAULT) ==================== -->
-  <div id="view-tiles">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-      <div class="d-flex gap-2 align-items-center flex-wrap">
-        <input type="text" id="tileSearch" class="form-control form-control-sm" style="width: 200px;" placeholder="Search animal or species..." oninput="renderTiles()">
-        <select id="tileCategoryFilter" class="form-select form-select-sm" style="width: 140px;" onchange="renderTiles()">
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <input type="text" id="tileSearch" class="form-control form-control-sm" style="width: 180px;" placeholder="Search..." oninput="onTopFilterChange()">
+        <select id="tileCategoryFilter" class="form-select form-select-sm" style="width: 135px;" onchange="onTopFilterChange()">
           <option value="ALL">All Categories</option>
           <option value="Snakes">Snakes</option>
           <option value="Lizards">Lizards</option>
           <option value="Arachnids">Arachnids</option>
           <option value="Other">Other</option>
         </select>
-        <div class="form-check form-switch ms-1 mb-0">
-          <input class="form-check-input" type="checkbox" id="showInactiveToggle" onchange="renderTiles()">
-          <label class="form-check-label small" for="showInactiveToggle">Show Inactive</label>
+        <div class="form-check form-switch text-light mb-0 ms-1">
+          <input class="form-check-input" type="checkbox" id="showInactiveToggle" onchange="onTopFilterChange()">
+          <label class="form-check-label small text-nowrap" for="showInactiveToggle">Show Inactive</label>
         </div>
+        <button class="btn btn-success btn-sm text-nowrap" onclick="openAnimalModal()">+ Add Animal</button>
+        <span id="dbStatusDot" class="status-dot dot-yellow ms-1" title="Connecting to Firebase..."></span>
       </div>
-      <button class="btn btn-dark btn-sm" onclick="openAnimalModal()">+ Add Animal</button>
     </div>
+  </div>
+</nav>
+
+<div class="container" id="appContainer">
+
+  <!-- ==================== TILES VIEW (DEFAULT) ==================== -->
+  <div id="view-tiles">
     <div id="tilesGrid" class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3"></div>
   </div>
 
   <!-- ==================== ANIMAL DETAIL VIEW ==================== -->
   <div id="view-animal" class="d-none"></div>
+
+  <!-- ==================== CUSTOMER / PRINT VIEW ==================== -->
+  <div id="view-customer" class="d-none"></div>
 
   <!-- ==================== FEEDING SCHEDULE VIEW ==================== -->
   <div id="view-feeding" class="d-none">
@@ -163,6 +190,24 @@
 
 </div>
 
+<!-- ==================== MODAL: OPTIONS ==================== -->
+<div class="modal fade" id="optionsModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Options</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body d-grid gap-2">
+        <button class="btn btn-outline-dark btn-sm" onclick="exportBackup()">Export JSON Backup</button>
+        <label class="btn btn-outline-dark btn-sm mb-0 clickable">
+          Import JSON Backup <input type="file" accept=".json" hidden onchange="importBackup(event)">
+        </label>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ==================== MODAL: ANIMAL ADD/EDIT ==================== -->
 <div class="modal fade" id="animalModal" tabindex="-1">
   <div class="modal-dialog modal-lg">
@@ -219,12 +264,20 @@
               <label class="form-label small fw-bold">Date Obtained</label>
               <input type="date" class="form-control form-control-sm" id="a_obtained">
             </div>
-            <div class="col-md-6">
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Price Paid (£)</label>
+              <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="a_price_paid" placeholder="e.g. 120">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Sell Price (£) <span class="text-muted fw-normal">(Optional)</span></label>
+              <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="a_price_sell" placeholder="Customer price">
+            </div>
+            <div class="col-md-3">
               <label class="form-label small fw-bold">Assigned Feeder</label>
               <select class="form-select form-select-sm" id="a_feeder_id"></select>
             </div>
-            <div class="col-md-6">
-              <label class="form-label small fw-bold">Feeding Frequency (days)</label>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Feeding Freq (days)</label>
               <input type="number" class="form-control form-control-sm" id="a_freq" value="7" min="1" max="365">
             </div>
             <div class="col-md-12">
@@ -233,7 +286,7 @@
             </div>
             <div class="col-md-12">
               <label class="form-label small fw-bold">Notes (sheds, temperament, etc.)</label>
-              <textarea class="form-control form-control-sm" id="a_notes" rows="3"></textarea>
+              <textarea class="form-control form-control-sm" id="a_notes" rows="4"></textarea>
             </div>
           </div>
           <div class="mt-3 text-end">
@@ -394,9 +447,13 @@
   const auth = getAuth(fbApp);
   const petDataRef = ref(rtdb, 'petTrackerData');
 
+  const urlParams = new URLSearchParams(window.location.search);
+  const customerAnimalId = urlParams.get('customer');
+  const isCustomerMode = Boolean(customerAnimalId);
+
   let fbReady = false;
-  let currentView = 'tiles';
-  let currentAnimalId = null;
+  let currentView = isCustomerMode ? 'customer' : 'tiles';
+  let currentAnimalId = customerAnimalId || null;
 
   function normalizeList(val) {
     if (!val) return [];
@@ -435,6 +492,44 @@
     return d.toISOString().slice(0, 10);
   }
 
+  function calcAge(dobStr) {
+    if (!dobStr) return '';
+    const dob = new Date(dobStr + 'T00:00:00');
+    const now = new Date();
+    if (isNaN(dob.getTime()) || dob > now) return '';
+    let years = now.getFullYear() - dob.getFullYear();
+    let months = now.getMonth() - dob.getMonth();
+    let days = now.getDate() - dob.getDate();
+    if (days < 0) {
+      months--;
+      const prevMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+      days += prevMonth.getDate();
+    }
+    if (months < 0) {
+      years--;
+      months += 12;
+    }
+    const parts = [];
+    if (years > 0) parts.push(`${years} yr${years === 1 ? '' : 's'}`);
+    if (months > 0) parts.push(`${months} mo${months === 1 ? '' : 's'}`);
+    if (!parts.length) parts.push(`${days} day${days === 1 ? '' : 's'}`);
+    return parts.join(', ');
+  }
+
+  function fmtPrice(val) {
+    if (val === undefined || val === null || val === '') return '';
+    const num = Number(val);
+    if (isNaN(num)) return '';
+    return `£${num % 1 === 0 ? num : num.toFixed(2)}`;
+  }
+
+  function setStatusDot(state, title) {
+    const dot = document.getElementById('dbStatusDot');
+    if (!dot) return;
+    dot.className = `status-dot ms-1 ${state === 'green' ? 'dot-green' : state === 'red' ? 'dot-red' : 'dot-yellow'}`;
+    dot.title = title;
+  }
+
   function getLastFeeding(animalId) {
     const list = db.feedings.filter(f => f.animal_id === animalId).sort((a, b) => b.date_fed.localeCompare(a.date_fed));
     return list[0] || null;
@@ -460,6 +555,12 @@
   }
 
   function initStorage() {
+    if (isCustomerMode) {
+      document.body.classList.add('customer-mode');
+      document.getElementById('mainNavbar').classList.add('d-none');
+      document.getElementById('appContainer').classList.add('pt-3');
+    }
+
     const localData = localStorage.getItem(LOCAL_DB_KEY);
     if (localData) {
       try {
@@ -470,7 +571,12 @@
         db.feedings = normalizeList(parsed.feedings);
       } catch (e) {}
     }
-    showView('tiles');
+
+    if (isCustomerMode) {
+      showView('customer', customerAnimalId);
+    } else {
+      showView('tiles');
+    }
 
     signInAnonymously(auth).then(() => {
       onValue(petDataRef, (snapshot) => {
@@ -482,22 +588,24 @@
           db.animals = normalizeList(val.animals);
           db.feedings = normalizeList(val.feedings);
           localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(db));
-        } else {
+        } else if (!isCustomerMode) {
           set(petDataRef, db);
         }
-        document.getElementById('dbStatusBadge').className = 'badge bg-success';
-        document.getElementById('dbStatusBadge').textContent = 'Firebase Synced';
-        if (currentView === 'animal' && currentAnimalId) renderAnimalDetail(currentAnimalId);
-        else showView(currentView);
+        setStatusDot('green', 'Firebase Synced');
+        if (isCustomerMode) {
+          renderCustomerView(customerAnimalId);
+        } else if (currentView === 'animal' && currentAnimalId) {
+          renderAnimalDetail(currentAnimalId);
+        } else {
+          showView(currentView);
+        }
       }, (error) => {
         console.error(error);
-        document.getElementById('dbStatusBadge').className = 'badge bg-danger';
-        document.getElementById('dbStatusBadge').textContent = 'Firebase Error (Local)';
+        setStatusDot('red', 'Firebase Error (Local Mode)');
       });
     }).catch((error) => {
       console.error('Silent login failed:', error);
-      document.getElementById('dbStatusBadge').className = 'badge bg-danger';
-      document.getElementById('dbStatusBadge').textContent = 'Auth Error (Local)';
+      setStatusDot('red', 'Firebase Auth Error (Local Mode)');
     });
   }
 
@@ -508,20 +616,40 @@
         await set(petDataRef, db);
       } catch (e) {
         console.error('Firebase save failed:', e);
+        setStatusDot('red', 'Firebase Save Failed');
       }
     }
   }
 
+  window.onTopFilterChange = function() {
+    if (currentView !== 'tiles') {
+      showView('tiles');
+    } else {
+      renderTiles();
+    }
+  };
+
+  window.openOptionsModal = function() {
+    new bootstrap.Modal(document.getElementById('optionsModal')).show();
+  };
+
+  window.openCustomerPage = function(animalId) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('customer', animalId);
+    window.open(url.toString(), '_blank');
+  };
+
   window.showView = function(view, animalId = null) {
     currentView = view;
     currentAnimalId = animalId;
-    ['tiles', 'animal', 'feeding', 'feeders', 'species'].forEach(v => {
+    ['tiles', 'animal', 'customer', 'feeding', 'feeders', 'species'].forEach(v => {
       document.getElementById('view-' + v).classList.toggle('d-none', v !== view);
       const nav = document.getElementById('nav-' + v);
       if (nav) nav.classList.toggle('active', v === view);
     });
     if (view === 'tiles') renderTiles();
     if (view === 'animal') renderAnimalDetail(animalId);
+    if (view === 'customer') renderCustomerView(animalId);
     if (view === 'feeding') renderFeeding();
     if (view === 'feeders') renderFeeders();
     if (view === 'species') renderSpecies();
@@ -550,7 +678,6 @@
     grid.innerHTML = list.map(a => {
       const sp = db.species.find(s => s.id === a.species_id);
       const st = getFeedingStatus(a.id);
-      const feeder = db.feeders.find(f => f.id === a.feeder_id);
       return `
         <div class="col">
           <div class="card tile-card shadow-sm h-100 ${a.state !== 'Active' ? 'opacity-75' : ''}">
@@ -558,14 +685,11 @@
               ${a.image ? `<img src="${a.image}" class="tile-img" onerror="this.outerHTML='<div class=\\'tile-img-placeholder\\'>🐍</div>'">` : `<div class="tile-img-placeholder">🐍</div>`}
             </div>
             <div class="card-body p-2 d-flex flex-column">
-              <div class="d-flex justify-content-between align-items-start">
-                <h6 class="mb-0 clickable fw-bold" onclick="showView('animal', '${a.id}')">${a.name} ${sexIcon(a.sex)}</h6>
-                <span class="badge ${st.cls}" style="font-size: 0.7rem;">${st.text}</span>
-              </div>
+              <h6 class="mb-0 clickable fw-bold" onclick="showView('animal', '${a.id}')">${a.name} ${sexIcon(a.sex)}</h6>
               <div class="small text-muted">${sp ? sp.common : 'Unknown species'}</div>
               ${a.morph ? `<div class="small text-secondary fst-italic">${a.morph}</div>` : ''}
               <div class="mt-auto pt-2 d-flex justify-content-between align-items-center border-top mt-2">
-                <small class="text-muted">${feeder ? feeder.name : 'No feeder'} (${a.freq || 7}d)</small>
+                <span class="badge ${st.cls}" style="font-size: 0.72rem;">${st.text}</span>
                 <button class="btn btn-outline-success btn-sm py-0 px-2" onclick="openFeedingModal(null, '${a.id}')">+ Feed</button>
               </div>
             </div>
@@ -581,12 +705,14 @@
     const sp = db.species.find(s => s.id === a.species_id);
     const feeder = db.feeders.find(f => f.id === a.feeder_id);
     const st = getFeedingStatus(a.id);
+    const age = calcAge(a.dob);
     const feedings = db.feedings.filter(f => f.animal_id === a.id).sort((x, y) => y.date_fed.localeCompare(x.date_fed));
 
     document.getElementById('view-animal').innerHTML = `
-      <div class="mb-3 d-flex justify-content-between align-items-center">
+      <div class="mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2 no-print">
         <button class="btn btn-outline-secondary btn-sm" onclick="showView('tiles')">← Back to Tiles</button>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-outline-primary btn-sm" onclick="openCustomerPage('${a.id}')">Customer / Print View ↗</button>
           <button class="btn btn-success btn-sm" onclick="openFeedingModal(null, '${a.id}')">+ Log Feeding</button>
           <button class="btn btn-dark btn-sm" onclick="openAnimalModal('${a.id}')">Edit Animal</button>
         </div>
@@ -608,49 +734,115 @@
               <div class="row small g-2">
                 <div class="col-6 col-sm-4"><strong>Morph:</strong> ${a.morph || '-'}</div>
                 <div class="col-6 col-sm-4"><strong>DOB:</strong> ${a.dob || '-'}</div>
+                <div class="col-6 col-sm-4"><strong>Age:</strong> ${age || '-'}</div>
                 <div class="col-6 col-sm-4"><strong>Obtained:</strong> ${a.obtained || '-'}</div>
                 <div class="col-6 col-sm-4"><strong>Feeder:</strong> ${feeder ? feeder.name : '-'}</div>
                 <div class="col-6 col-sm-4"><strong>Frequency:</strong> Every ${a.freq || 7} days</div>
+                <div class="col-6 col-sm-4"><strong>Price Paid:</strong> ${fmtPrice(a.price_paid) || '-'}</div>
+                <div class="col-6 col-sm-4"><strong>Sell Price:</strong> ${fmtPrice(a.price_sell) || '-'}</div>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="row g-3">
-        <div class="col-lg-8">
-          <div class="card shadow-sm border-0">
-            <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
-              <span>Feeding History (${feedings.length})</span>
-              <button class="btn btn-outline-success btn-sm py-0" onclick="openFeedingModal(null, '${a.id}')">+ Add</button>
-            </div>
-            <div class="table-responsive">
-              <table class="table table-sm table-hover mb-0 small">
-                <thead class="table-light">
-                  <tr><th>Date Fed</th><th>Food Item</th><th>Response</th><th>Next Due</th><th>Note</th><th></th></tr>
-                </thead>
-                <tbody>
-                  ${feedings.length ? feedings.map(f => `
-                    <tr>
-                      <td>${f.date_fed}</td>
-                      <td>${f.food_item || '-'}</td>
-                      <td><span class="badge ${f.response === 'Accepted' ? 'bg-success' : f.response === 'Refused' ? 'bg-warning text-dark' : 'bg-danger'}">${f.response}</span></td>
-                      <td>${f.date_next || '-'}</td>
-                      <td>${f.note || ''}</td>
-                      <td class="text-end"><button class="btn btn-link btn-sm p-0" onclick="openFeedingModal('${f.id}', '${a.id}')">Edit</button></td>
-                    </tr>
-                  `).join('') : '<tr><td colspan="6" class="text-center text-muted py-3">No feedings logged yet.</td></tr>'}
-                </tbody>
-              </table>
+      <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+          <span>Feeding History (${feedings.length})</span>
+          <button class="btn btn-outline-success btn-sm py-0 no-print" onclick="openFeedingModal(null, '${a.id}')">+ Add</button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0 small">
+            <thead class="table-light">
+              <tr><th>Date Fed</th><th>Food Item</th><th>Response</th><th>Next Due</th><th>Note</th><th class="no-print"></th></tr>
+            </thead>
+            <tbody>
+              ${feedings.length ? feedings.map(f => `
+                <tr>
+                  <td>${f.date_fed}</td>
+                  <td>${f.food_item || '-'}</td>
+                  <td><span class="badge ${f.response === 'Accepted' ? 'bg-success' : f.response === 'Refused' ? 'bg-warning text-dark' : 'bg-danger'}">${f.response}</span></td>
+                  <td>${f.date_next || '-'}</td>
+                  <td>${f.note || ''}</td>
+                  <td class="text-end no-print"><button class="btn btn-link btn-sm p-0" onclick="openFeedingModal('${f.id}', '${a.id}')">Edit</button></td>
+                </tr>
+              `).join('') : '<tr><td colspan="6" class="text-center text-muted py-3">No feedings logged yet.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white fw-bold">Notes (Sheds, etc.)</div>
+        <div class="card-body small" style="white-space: pre-wrap;">${a.notes || '<span class="text-muted">No notes yet. Click Edit Animal to add notes.</span>'}</div>
+      </div>
+    `;
+  }
+
+  function renderCustomerView(id) {
+    const container = document.getElementById('view-customer');
+    const a = db.animals.find(x => x.id === id);
+    if (!a) {
+      container.innerHTML = `<div class="customer-sheet text-center py-5 text-muted">Loading animal details...</div>`;
+      return;
+    }
+    const sp = db.species.find(s => s.id === a.species_id);
+    const age = calcAge(a.dob);
+    const sellPrice = fmtPrice(a.price_sell);
+    const feedings = db.feedings.filter(f => f.animal_id === a.id).sort((x, y) => y.date_fed.localeCompare(x.date_fed));
+
+    document.title = sp ? `${sp.common}${a.morph ? ' - ' + a.morph : ''}` : 'Animal Details';
+
+    container.innerHTML = `
+      <div class="customer-sheet">
+        <div class="card border mb-3">
+          <div class="card-body">
+            <div class="row g-3 align-items-center">
+              ${a.image ? `
+              <div class="col-md-5 text-center">
+                <img src="${a.image}" class="hero-img" onerror="this.style.display='none'">
+              </div>` : ''}
+              <div class="${a.image ? 'col-md-7' : 'col-12'}">
+                <h3 class="mb-1">${sp ? sp.common : 'Unknown Species'} ${sexIcon(a.sex)}</h3>
+                ${sp && sp.scientific ? `<p class="text-muted fst-italic mb-3">${sp.scientific}</p>` : ''}
+                <div class="row small g-2">
+                  <div class="col-6"><strong>Gender:</strong> ${a.sex || 'Unknown'}</div>
+                  <div class="col-6"><strong>Morph:</strong> ${a.morph || '-'}</div>
+                  <div class="col-6"><strong>Date of Birth:</strong> ${a.dob || '-'}</div>
+                  <div class="col-6"><strong>Age:</strong> ${age || '-'}</div>
+                  ${sellPrice ? `<div class="col-12 mt-2 fs-5"><strong>Price:</strong> ${sellPrice}</div>` : ''}
+                </div>
+              </div>
             </div>
           </div>
         </div>
-        <div class="col-lg-4">
-          <div class="card shadow-sm border-0 h-100">
-            <div class="card-header bg-white fw-bold">Notes (Sheds, etc.)</div>
-            <div class="card-body small" style="white-space: pre-wrap;">${a.notes || '<span class="text-muted">No notes yet. Click Edit Animal to add notes.</span>'}</div>
+
+        <div class="card border mb-3">
+          <div class="card-header fw-bold">Feeding History (${feedings.length})</div>
+          <div class="table-responsive">
+            <table class="table table-sm mb-0 small">
+              <thead>
+                <tr><th>Date Fed</th><th>Food Item</th><th>Response</th><th>Note</th></tr>
+              </thead>
+              <tbody>
+                ${feedings.length ? feedings.map(f => `
+                  <tr>
+                    <td>${f.date_fed}</td>
+                    <td>${f.food_item || '-'}</td>
+                    <td>${f.response}</td>
+                    <td>${f.note || ''}</td>
+                  </tr>
+                `).join('') : '<tr><td colspan="4" class="text-center text-muted py-3">No feedings recorded.</td></tr>'}
+              </tbody>
+            </table>
           </div>
         </div>
+
+        ${a.notes ? `
+        <div class="card border">
+          <div class="card-header fw-bold">Notes</div>
+          <div class="card-body small" style="white-space: pre-wrap;">${a.notes}</div>
+        </div>` : ''}
       </div>
     `;
   }
@@ -760,6 +952,8 @@
     document.getElementById('a_morph').value = a ? (a.morph || '') : '';
     document.getElementById('a_dob').value = a ? (a.dob || '') : '';
     document.getElementById('a_obtained').value = a ? (a.obtained || '') : '';
+    document.getElementById('a_price_paid').value = a && a.price_paid !== undefined && a.price_paid !== null ? a.price_paid : '';
+    document.getElementById('a_price_sell').value = a && a.price_sell !== undefined && a.price_sell !== null ? a.price_sell : '';
     document.getElementById('a_freq').value = a ? (a.freq || 7) : 7;
     document.getElementById('a_image').value = a ? (a.image || '') : '';
     document.getElementById('a_notes').value = a ? (a.notes || '') : '';
@@ -779,6 +973,8 @@
   window.saveAnimal = async function(e) {
     e.preventDefault();
     const id = document.getElementById('a_id').value;
+    const paidVal = document.getElementById('a_price_paid').value;
+    const sellVal = document.getElementById('a_price_sell').value;
     const obj = {
       id: id || uid('an'),
       name: document.getElementById('a_name').value.trim(),
@@ -789,6 +985,8 @@
       morph: document.getElementById('a_morph').value.trim(),
       dob: document.getElementById('a_dob').value,
       obtained: document.getElementById('a_obtained').value,
+      price_paid: paidVal === '' ? '' : Number(paidVal),
+      price_sell: sellVal === '' ? '' : Number(sellVal),
       feeder_id: document.getElementById('a_feeder_id').value,
       freq: Number(document.getElementById('a_freq').value) || 7,
       image: document.getElementById('a_image').value.trim(),
@@ -969,7 +1167,6 @@
   };
 
   // ==================== BACKUP ====================
-
   window.exportBackup = function() {
     const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -988,6 +1185,8 @@
         if (parsed.animals && parsed.species && parsed.feeders && parsed.feedings) {
           db = parsed;
           await persist();
+          const modal = bootstrap.Modal.getInstance(document.getElementById('optionsModal'));
+          if (modal) modal.hide();
           showView('tiles');
           alert('Backup imported!');
         } else {
