@@ -3,668 +3,1083 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/x-icon" href="/favicons_256/fav03.ico">
     <title>Healthy Diary</title>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <style>
-        :root {
-            --bg: #f4f6f8;
-            --surface: #ffffff;
-            --primary: #3b82f6;
-            --success: #10b981;
-            --danger: #ef4444;
-            --warning: #f59e0b;
-            --text: #1f2937;
-            --text-light: #6b7280;
-            --border: #e5e7eb;
+        body {
+            background-color: #ffffff;
+            color: #212529;
+            padding-bottom: 70px;
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-        body { background-color: var(--bg); color: var(--text); padding: 15px; }
-        .container { max-width: 1200px; margin: 0 auto; display: grid; gap: 15px; grid-template-columns: 1fr; }
-        
-        /* Navigation Tabs */
-        .tabs { display: flex; gap: 10px; margin-bottom: 5px; }
-        .tab-btn { padding: 10px 20px; border: none; background: var(--surface); cursor: pointer; border-radius: 8px; font-weight: bold; color: var(--text-light); transition: 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .tab-btn.active { background: var(--primary); color: white; }
-        
-        /* Sections */
-        .section { display: none; background: var(--surface); padding: 20px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .section.active { display: block; }
-        h2 { margin-bottom: 15px; font-size: 1.4rem; color: var(--text); border-bottom: 2px solid var(--border); padding-bottom: 8px; }
-        
-        /* Weight Summary Row */
-        .weight-summary { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 15px; text-align: center; }
-        .summary-col { display: flex; flex-direction: column; align-items: center; padding: 10px; }
-        .badge { color: white; font-weight: bold; padding: 4px 20px; border-radius: 6px; margin-bottom: 10px; width: 85%; font-size: 0.9rem;}
-        .weight-val { font-size: 1.5rem; font-weight: bold; margin-bottom: 5px; }
-        .sub-val { font-size: 0.95rem; }
-        
-        .start-col .badge { background-color: var(--danger); }
-        .start-col .weight-val, .start-col .sub-val { color: var(--danger); }
-        
-        .current-col .badge { background-color: var(--primary); }
-        .current-col .weight-val { color: var(--primary); font-size: 1.7rem; }
-        .current-col .sub-val { color: var(--primary); font-weight: bold; }
-        
-        .goal-col .badge { background-color: var(--success); }
-        .goal-col .weight-val, .goal-col .sub-val { color: var(--success); }
 
-        /* Trend & Stats Single Row */
-        .trend-stats-row { display: flex; justify-content: center; align-items: center; gap: 25px; flex-wrap: wrap; font-size: 1.05rem; color: var(--text-light); margin-bottom: 20px; font-weight: 500; background: var(--bg); padding: 12px; border-radius: 8px; border: 1px solid var(--border); }
-        .trend-stats-row .down { color: var(--success); font-weight: bold; }
-        .trend-stats-row .same { color: var(--warning); font-weight: bold; }
-        .trend-stats-row .up { color: var(--danger); font-weight: bold; }
-        .mini-stat { display: flex; align-items: center; gap: 5px; }
-        .mini-stat span { font-weight: bold; color: var(--text); }
-        .separator { color: var(--border); font-weight: normal; }
+        .summary-container {
+            font-size: small;
+            max-width: 420px;
+            margin: 0 auto;
+        }
 
-        /* Graph Area Controls */
-        .graph-controls { margin-bottom: 10px; display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; }
-        select, input, button { padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; outline: none; font-size: 0.9rem; }
-        button { background: var(--primary); color: white; border: none; cursor: pointer; font-weight: bold; transition: background 0.2s; }
-        button:hover { opacity: 0.9; }
-        button.danger { background: #ef4444; padding: 5px 8px; font-size: 0.8rem; }
-        button.edit { background: #f59e0b; padding: 5px 8px; font-size: 0.8rem; }
-        
-        /* Achievements Frame (Inside Dashboard) */
-        .achievements-frame { margin-top: 35px; padding: 25px; background: var(--surface); border-radius: 12px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.05), 0 1px 3px rgba(0,0,0,0.1); border: 1px solid var(--border); }
-        .achievements-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 15px; }
-        .achievement-card { background: var(--bg); padding: 15px; border-radius: 10px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: space-between; min-height: 160px; border: 1px solid var(--border); transition: transform 0.2s; }
-        .achievement-card:hover { transform: translateY(-2px); box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
-        .emoji { font-size: 2.8rem; margin-bottom: 5px; filter: grayscale(100%); opacity: 0.3; transition: all 0.4s ease; }
-        .achievement-card.unlocked { background: #f0fdf4; border-color: #bbf7d0; }
-        .achievement-card.unlocked .emoji { filter: grayscale(0%); opacity: 1; transform: scale(1.05); }
-        .progress-bar { width: 100%; height: 6px; background: #e5e7eb; border-radius: 4px; overflow: hidden; margin-top: 10px; }
-        .progress-fill { height: 100%; background: var(--success); width: 0%; transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
-        .ach-title { font-size: 0.85rem; font-weight: bold; color: var(--text); margin-top: 5px; line-height: 1.2;}
-        .ach-target { font-size: 0.75rem; color: var(--text-light); margin-top: 2px; }
+        .chart-wrapper {
+            position: relative;
+            height: 440px;
+            width: 100%;
+        }
 
-        /* Diary Entries Table */
-        .entry-form { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; background: var(--bg); padding: 12px; border-radius: 8px; align-items: center;}
-        .entry-form input { background: var(--surface); flex-grow: 1;}
-        .entry-form input[type="date"] { flex-grow: 0; width: 140px;}
-        .entry-form input[type="number"] { flex-grow: 0; width: 110px;}
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.95rem;}
-        th, td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border); }
-        th { background: var(--bg); font-weight: bold; color: var(--text-light); }
-        tr:hover { background-color: #fafafa; }
-        .actions { display: flex; gap: 5px; }
-        
-        /* Settings Grid Layout */
-        .settings-form { display: grid; grid-template-columns: max-content 1fr; gap: 15px; max-width: 500px; align-items: center; }
-        .settings-form label { font-weight: 600; color: var(--text); }
-        .settings-form button { grid-column: span 2; margin-top: 10px; padding: 12px; }
+        @media (max-width: 576px) {
+            .chart-wrapper {
+                height: 320px;
+            }
+        }
+
+        .milestone-card {
+            min-width: 150px;
+            max-width: 155px;
+            min-height: 145px;
+        }
+
+        .milestone-card.text-bg-success .progress {
+            background-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .milestone-card.text-bg-success .progress-bar {
+            background-color: #ffffff;
+            color: #198754;
+            font-weight: 600;
+        }
+
+        .app-footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(6px);
+            border-top: 1px solid #e9ecef;
+            padding: 8px 0;
+            z-index: 1030;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .footer-btn {
+            width: 38px;
+            height: 34px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            color: #212529;
+            background: #ffffff;
+            border: 1px solid #e9ecef;
+            transition: background-color 0.15s, transform 0.1s;
+        }
+
+        .footer-btn:hover {
+            background: #f1f3f5;
+            color: #000;
+        }
+
+        .footer-btn.active {
+            background: #212529;
+            color: #fff;
+            border-color: #212529;
+        }
+
+        .chart-controls .btn {
+            font-size: 0.75rem;
+            padding: 2px 9px;
+        }
+
+        .clickable-date {
+            cursor: pointer;
+            color: #0d6efd;
+            text-decoration: none;
+        }
+
+        .clickable-date:hover {
+            text-decoration: underline;
+        }
+
+        .note-trigger {
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .toast-container {
+            z-index: 1090;
+        }
+
+        /* Print Mode */
+        @media print {
+            body {
+                padding-bottom: 0;
+            }
+            .no-print,
+            .app-footer,
+            .offcanvas,
+            .modal,
+            .toast-container {
+                display: none !important;
+            }
+            #dashboard-view {
+                display: none !important;
+            }
+            #print-view {
+                display: block !important;
+            }
+        }
     </style>
 </head>
 <body>
 
-<div class="container">
-    <div class="tabs">
-        <button class="tab-btn active" onclick="showSection('dashboard')">Dashboard</button>
-        <button class="tab-btn" onclick="showSection('entries')">Diary Entries</button>
-        <button class="tab-btn" onclick="showSection('settings')">Settings</button>
+    <!-- Loading State -->
+    <div id="loading-state" class="container text-center py-5">
+        <div class="spinner-border text-secondary spinner-border-sm" role="status"></div>
+        <div class="text-muted small mt-2">Connecting to Firebase...</div>
     </div>
 
-    <div id="dashboard" class="section active">
-        
-        <div class="weight-summary">
-            <div class="summary-col start-col">
-                <div class="badge">Start</div>
-                <div class="weight-val" id="sum-start-weight">-- kg</div>
-                <div class="sub-val" id="sum-total-lose">-- kg to lose</div>
-            </div>
-            <div class="summary-col current-col">
-                <div class="badge">Current</div>
-                <div class="weight-val" id="sum-current-weight">-- kg</div>
-                <div class="sub-val" id="sum-current-lost">-- kg lost</div>
-            </div>
-            <div class="summary-col goal-col">
-                <div class="badge">Goal</div>
-                <div class="weight-val" id="sum-goal-weight">-- kg</div>
-                <div class="sub-val" id="sum-left-lose">-- kg left</div>
-            </div>
-        </div>
-
-        <div class="trend-stats-row">
-            <div id="trend-summary">
-                -- kg lost per day ⋮ 0 <span class="down">▼</span> days, 0 <span class="same">■</span> days, 0 <span class="up">▲</span> days
-            </div>
-            <div class="separator">|</div>
-            <div class="mini-stat">Current BMI: <span id="stat-bmi">--</span></div>
-            <div class="separator">|</div>
-            <div class="mini-stat">Est. Days to Goal: <span id="stat-eta">--</span></div>
-        </div>
-        
-        <div class="graph-controls">
-            <label for="chartViewMode">View By:</label>
-            <select id="chartViewMode">
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly Average</option>
-            </select>
-            
-            <label for="graphType">Graph Style:</label>
-            <select id="graphType">
-                <option value="bar">Bar Chart</option>
-                <option value="area-gradient">Area Chart (Gradient)</option>
-                <option value="line-smooth">Smooth Line</option>
-                <option value="line-straight">Straight Line</option>
-                <option value="line-stepped">Stepped Line</option>
-            </select>
-        </div>
-        <div style="position: relative; width: 100%; height: 550px;">
-            <canvas id="weightChart"></canvas>
-        </div>
-
-        <div class="achievements-frame">
-            <div class="achievements-grid" id="achievementsContainer"></div>
-        </div>
+    <!-- Setup Required State (No Profile) -->
+    <div id="setup-profile-state" class="container text-center py-5 d-none" style="max-width: 420px;">
+        <h5 class="mb-3">Set up your weight profile</h5>
+        <p class="text-muted small">Enter your starting weight, goal weight, and height to start tracking.</p>
+        <button class="btn btn-outline-dark w-100 btn-sm" data-bs-toggle="modal" data-bs-target="#Profile_Modal">
+            Update your weight profile
+        </button>
     </div>
 
-    <div id="entries" class="section">
-        <h2>Daily Entry</h2>
-        <form id="entryForm" class="entry-form">
-            <input type="date" id="entryDate" required>
-            <input type="number" id="entryWeight" step="0.1" placeholder="Weight (kg)" required>
-            <input type="text" id="entryNote" placeholder="Notes (optional)">
-            <button type="submit" id="submitBtn">Save Entry</button>
-            <button type="button" id="cancelEditBtn" style="display: none; background: #6b7280;" onclick="cancelEdit()">Cancel</button>
-        </form>
-        
-        <table>
-            <thead>
-                <tr>
-                    <th>Date</th>
-                    <th>Weight (kg)</th>
-                    <th>Trend</th>
-                    <th>Notes</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody id="entriesTableBody"></tbody>
-        </table>
+    <!-- Empty Entries State (Profile exists, 0 weights) -->
+    <div id="empty-weights-state" class="container text-center py-5 d-none" style="max-width: 420px;">
+        <h5 class="mb-2">Ready to begin</h5>
+        <p class="text-muted small mb-3">Your profile is saved. Log your first weight entry to unlock your stats, chart, and milestones.</p>
+        <button class="btn btn-dark btn-sm px-4" onclick="openAddWeightModal()">+ Add First Weight</button>
     </div>
 
-    <div id="settings" class="section">
-        <h2>App Settings</h2>
-        <form id="settingsForm" class="settings-form">
-            <label for="setStartWeight">Start Weight (kg):</label>
-            <input type="number" id="setStartWeight" step="0.1" required>
-            
-            <label for="setGoalWeight">Goal Weight (kg):</label>
-            <input type="number" id="setGoalWeight" step="0.1" required>
-            
-            <label for="setHeight">Height (m):</label>
-            <input type="number" id="setHeight" step="0.01" required>
-            
-            <button type="submit">Save Configuration</button>
-        </form>
-    </div>
-</div>
+    <!-- MAIN DASHBOARD VIEW -->
+    <div id="dashboard-view" class="container py-3 d-none">
+        <div id="goal-reached-banner" class="d-none">
+            <h2 class="text-success text-center mb-2">GOAL REACHED!</h2>
+        </div>
 
-<script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getDatabase, ref, set, push, onValue, remove, update } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+        <!-- Summary Table -->
+        <div class="summary-container text-center mb-2" id="dashboard-summary"></div>
 
-    const firebaseConfig = {
-        apiKey: "AIzaSyBxKv-xXahSO2TEtwVwXTfU1eJ1ZsaaMAc",
-        authDomain: "tasks-de4d9.firebaseapp.com",
-        databaseURL: "https://tasks-de4d9-default-rtdb.europe-west1.firebasedatabase.app",
-        projectId: "tasks-de4d9",
-        storageBucket: "tasks-de4d9.firebasestorage.app",
-        messagingSenderId: "908733856196",
-        appId: "1:908733856196:web:b8d268a692a0e079be4c91"
-    };
+        <hr class="my-3">
 
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
-
-    // Default graphType changed to 'bar'
-    let settings = { startWeight: 120, goalWeight: 90, height: 1.94, graphType: 'bar' };
-    let entries = [];
-    let chartInstance = null;
-    let currentlyEditingId = null;
-    let currentViewMode = 'daily';
-
-    const achievementList = [
-        { title: "Jumping Spider", target: 0.1, emoji: "🕷️" },
-        { title: "Budgie", target: 0.2, emoji: "🦜" },
-        { title: "Megaraptor Claw", target: 0.3, emoji: "🦖" },
-        { title: "Tarantula", target: 0.4, emoji: "🕷️" },
-        { title: "Corn Snake", target: 0.5, emoji: "🐍" },
-        { title: "Cockatiel", target: 0.6, emoji: "🦜" },
-        { title: "Emperor Tamarin", target: 0.7, emoji: "🐒" },
-        { title: "Compsognathus", target: 0.8, emoji: "🦕" },
-        { title: "500 Teabags", target: 0.9, emoji: "☕" },
-        { title: "T-Rex Tooth", target: 1.0, emoji: "🦷" },
-        { title: "Amur Rat Snake", target: 1.2, emoji: "🐍" },
-        { title: "Fennec Fox", target: 1.4, emoji: "🦊" },
-        { title: "A Duck!", target: 1.5, emoji: "🦆" },
-        { title: "Rainbow Boa", target: 1.8, emoji: "🌈" },
-        { title: "Ball Python", target: 2.0, emoji: "🐍" },
-        { title: "Fossilized Ammonite", target: 3.0, emoji: "🐚" },
-        { title: "Average Baby", target: 3.3, emoji: "👶" },
-        
-        { title: "5kg Milestone", target: 5.0, emoji: "⭐" },
-        { title: "Scottish Wildcat", target: 5.0, emoji: "🐈" },
-        { title: "Oviraptor", target: 5.5, emoji: "🦖" },
-        { title: "Dodo Bird", target: 6.0, emoji: "🦤" },
-        { title: "Beaver", target: 6.5, emoji: "🦫" },
-        { title: "Red Fox", target: 7.0, emoji: "🦊" },
-        { title: "Macaque Monkey", target: 7.5, emoji: "🐒" },
-        { title: "Koala", target: 8.0, emoji: "🐨" },
-        { title: "Red-tailed Boa", target: 8.5, emoji: "🐍" },
-        { title: "Wolverine", target: 9.0, emoji: "🦡" },
-        { title: "Protoceratops", target: 9.5, emoji: "🦕" },
-        
-        { title: "10kg Milestone", target: 10.0, emoji: "🌟" },
-        { title: "Baby Stegosaurus", target: 10.0, emoji: "🦕" },
-        { title: "Bobcat", target: 10.5, emoji: "🐱" },
-        { title: "5 Bricks", target: 11.0, emoji: "🧱" },
-        { title: "Archaeopteryx Flock", target: 11.5, emoji: "🦅" },
-        { title: "European Badger", target: 12.0, emoji: "🦡" },
-        { title: "A Gold Bar", target: 12.4, emoji: "💰" },
-        { title: "Coyote", target: 12.8, emoji: "🐺" },
-        { title: "Dromaeosaurus", target: 13.5, emoji: "🦖" },
-        { title: "Standard Corgi", target: 14.0, emoji: "🐶" },
-        { title: "Sea Otter", target: 14.5, emoji: "🦦" },
-        
-        { title: "15kg Milestone", target: 15.0, emoji: "✨" },
-        { title: "Velociraptor", target: 15.0, emoji: "🦖" },
-        { title: "Wallaby", target: 15.5, emoji: "🦘" },
-        { title: "100 Hamsters", target: 16.0, emoji: "🐹" },
-        { title: "Pachycephalosaurus Skull", target: 16.5, emoji: "🦴" },
-        { title: "Sloth", target: 17.0, emoji: "🦥" },
-        { title: "Ankylosaurus Tail Club", target: 17.5, emoji: "🦕" },
-        { title: "Yourself at 5 yrs", target: 18.0, emoji: "🧒" },
-        { title: "Clouded Leopard", target: 18.5, emoji: "🐆" },
-        { title: "Microraptor Pack", target: 19.0, emoji: "🦖" },
-        { title: "Adult Raccoon", target: 19.5, emoji: "🦝" },
-        
-        { title: "20kg Milestone", target: 20.0, emoji: "🏆" },
-        { title: "Eurasian Lynx", target: 20.0, emoji: "🐆" },
-        { title: "Pteranodon", target: 21.0, emoji: "🦅" },
-        { title: "100 Big Macs", target: 22.0, emoji: "🍔" },
-        { title: "Sack of Potatoes", target: 23.0, emoji: "🥔" },
-        { title: "Dalmatian", target: 23.5, emoji: "🐕" },
-        { title: "Plate Armor", target: 24.0, emoji: "🛡️" },
-        
-        { title: "25kg Milestone", target: 25.0, emoji: "👑" },
-        { title: "Wombat", target: 25.0, emoji: "🐻" },
-        { title: "Dilophosaurus", target: 26.0, emoji: "🦖" },
-        { title: "King Penguin", target: 27.0, emoji: "🐧" },
-        { title: "Medium Dog", target: 28.0, emoji: "🐕" },
-        { title: "Giant River Otter", target: 29.0, emoji: "🦦" },
-        
-        { title: "30kg Milestone", target: 30.0, emoji: "🎯" },
-        { title: "Gallimimus", target: 30.0, emoji: "🦕" },
-        { title: "Deinonychus", target: 31.0, emoji: "🦖" },
-        { title: "Yourself at 10 yrs", target: 32.0, emoji: "👦" },
-        { title: "Harp Seal", target: 33.0, emoji: "🦭" },
-        { title: "Giant Anteater", target: 34.0, emoji: "🐜" },
-        
-        { title: "35kg Milestone", target: 35.0, emoji: "🎊" },
-        { title: "Emperor Penguin", target: 35.0, emoji: "🐧" },
-        
-        { title: "Capybara", target: 50.0, emoji: "🦦" }
-    ];
-
-    // Helper Function: Get Monday of the week for grouping
-    function getWeekStart(dateStr) {
-        const d = new Date(dateStr);
-        const day = d.getDay();
-        const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-        const monday = new Date(d.setDate(diff));
-        return monday.toISOString().split('T')[0];
-    }
-
-    onValue(ref(db, 'healthy_diary/settings'), (snapshot) => {
-        if (snapshot.exists()) {
-            settings = { ...settings, ...snapshot.data() };
-        }
-        document.getElementById("setStartWeight").value = parseFloat(settings.startWeight);
-        document.getElementById("setGoalWeight").value = parseFloat(settings.goalWeight);
-        document.getElementById("setHeight").value = parseFloat(settings.height);
-        document.getElementById("graphType").value = settings.graphType || 'bar';
-        updateUI();
-    });
-
-    onValue(ref(db, 'healthy_diary/entries'), (snapshot) => {
-        entries = [];
-        if (snapshot.exists()) {
-            const data = snapshot.val();
-            entries = Object.keys(data).map(key => ({
-                id: key,
-                ...data[key]
-            }));
-            entries.sort((a, b) => new Date(a.date) - new Date(b.date));
-        }
-        updateUI();
-    });
-
-    function updateUI() {
-        renderTable();
-        renderStats();
-        renderChart();
-        renderAchievements();
-    }
-
-    function renderStats() {
-        const startWeight = parseFloat(settings.startWeight);
-        const goalWeight = parseFloat(settings.goalWeight);
-        const height = parseFloat(settings.height);
-        const currentWeight = entries.length > 0 ? parseFloat(entries[entries.length - 1].weight) : startWeight;
-
-        const totalToLose = startWeight - goalWeight;
-        const totalLost = startWeight - currentWeight;
-        const leftToLose = currentWeight - goalWeight;
-        const bmi = currentWeight / (height * height);
-
-        document.getElementById("sum-start-weight").innerText = `${startWeight.toFixed(1)}kg`;
-        document.getElementById("sum-total-lose").innerText = `${totalToLose.toFixed(1)}kg to lose`;
-        document.getElementById("sum-current-weight").innerText = `${currentWeight.toFixed(1)}kg`;
-        document.getElementById("sum-current-lost").innerText = `${totalLost.toFixed(1)}kg lost`;
-        document.getElementById("sum-goal-weight").innerText = `${goalWeight.toFixed(1)}kg`;
-        document.getElementById("sum-left-lose").innerText = `${leftToLose.toFixed(1)}kg left`;
-
-        let etaText = "--";
-        let lossPerDayText = "0.0";
-        let downDays = 0, sameDays = 0, upDays = 0;
-
-        for (let i = 0; i < entries.length; i++) {
-            let prevWeight = i === 0 ? startWeight : parseFloat(entries[i-1].weight);
-            let currWeight = parseFloat(entries[i].weight);
-            if (currWeight < prevWeight) downDays++;
-            else if (currWeight === prevWeight) sameDays++;
-            else upDays++;
-        }
-
-        if (entries.length > 0 && totalLost > 0) {
-            let firstDate = new Date(entries[0].date);
-            let lastDate = new Date(entries[entries.length - 1].date);
-            let daysPassed = (lastDate - firstDate) / (1000 * 60 * 60 * 24);
-            
-            if (daysPassed === 0) daysPassed = 1; 
-            
-            const totalLossInPeriod = entries[0].weight - currentWeight;
-            const lossPerDay = totalLossInPeriod / daysPassed;
-            
-            lossPerDayText = lossPerDay.toFixed(1);
-
-            if (leftToLose > 0 && lossPerDay > 0) {
-                const daysLeft = Math.ceil(leftToLose / lossPerDay);
-                etaText = `${daysLeft} days`;
-            } else if (leftToLose <= 0) {
-                etaText = "Goal Achieved! 🎉";
-            } else {
-                etaText = "Stable/Gaining";
-            }
-        }
-
-        document.getElementById("trend-summary").innerHTML = `
-            ${lossPerDayText}kg lost per day ⋮ 
-            <span class="down">${downDays} ▼</span> days, 
-            <span class="same">${sameDays} ■</span> days, 
-            <span class="up">${upDays} ▲</span> days
-        `;
-
-        document.getElementById("stat-bmi").innerText = bmi.toFixed(1);
-        document.getElementById("stat-eta").innerText = etaText;
-    }
-
-    function renderTable() {
-        const tbody = document.getElementById("entriesTableBody");
-        tbody.innerHTML = "";
-        
-        [...entries].reverse().forEach((entry, index, arr) => {
-            const nextInReversed = arr[index + 1]; 
-            let trendEmoji = "⏺️";
-            
-            if (nextInReversed) {
-                if (entry.weight < nextInReversed.weight) trendEmoji = "🔽";
-                else if (entry.weight > nextInReversed.weight) trendEmoji = "🔼";
-            } else {
-                if (entry.weight < settings.startWeight) trendEmoji = "🔽";
-                else if (entry.weight > settings.startWeight) trendEmoji = "🔼";
-            }
-
-            const tr = document.createElement("tr");
-            tr.innerHTML = `
-                <td>${entry.date}</td>
-                <td><strong>${parseFloat(entry.weight).toFixed(1)} kg</strong></td>
-                <td style="font-size: 1.1rem;">${trendEmoji}</td>
-                <td>${entry.note || ""}</td>
-                <td class="actions">
-                    <button class="edit" onclick="editEntry('${entry.id}', '${entry.date}', ${entry.weight}, '${(entry.note || "").replace(/'/g, "\\'")}')">Edit</button>
-                    <button class="danger" onclick="deleteEntry('${entry.id}')">❌</button>
-                </td>
-            `;
-            tbody.appendChild(tr);
-        });
-    }
-
-    function renderChart() {
-        const ctx = document.getElementById('weightChart').getContext('2d');
-        
-        let displayLabels = [];
-        let displayData = [];
-        
-        // Group data based on selected view mode
-        if (currentViewMode === 'weekly' && entries.length > 0) {
-            const weeklyData = {};
-            entries.forEach(e => {
-                const weekStart = getWeekStart(e.date);
-                if (!weeklyData[weekStart]) {
-                    weeklyData[weekStart] = { sum: 0, count: 0 };
-                }
-                weeklyData[weekStart].sum += parseFloat(e.weight);
-                weeklyData[weekStart].count += 1;
-            });
-            
-            Object.keys(weeklyData).sort().forEach(week => {
-                displayLabels.push("Week: " + week);
-                const avgWeight = weeklyData[week].sum / weeklyData[week].count;
-                displayData.push(avgWeight.toFixed(1));
-            });
-        } else {
-            // Daily view
-            displayLabels = entries.length > 0 ? entries.map(e => e.date) : ["Start"];
-            displayData = entries.length > 0 ? entries.map(e => parseFloat(e.weight)) : [parseFloat(settings.startWeight)];
-        }
-        
-        const strictGoalWeight = parseFloat(settings.goalWeight);
-        const strictStartWeight = parseFloat(settings.startWeight);
-        const goalData = Array(displayLabels.length).fill(strictGoalWeight);
-
-        let chartType = 'line';
-        let tension = 0.3;
-        let isFilled = false;
-        let bgGradient = 'rgba(59, 130, 246, 0.05)';
-        let isStepped = false;
-
-        // Create Gradient
-        let gradient = ctx.createLinearGradient(0, 0, 0, 400);
-        gradient.addColorStop(0, 'rgba(59, 130, 246, 0.5)');
-        gradient.addColorStop(1, 'rgba(59, 130, 246, 0.0)');
-
-        if (settings.graphType === 'area-gradient') {
-            isFilled = true;
-            tension = 0.4;
-            bgGradient = gradient;
-        } else if (settings.graphType === 'line-straight') {
-            tension = 0;
-        } else if (settings.graphType === 'line-stepped') {
-            tension = 0;
-            isStepped = true;
-        } else if (settings.graphType === 'bar') {
-            chartType = 'bar';
-            bgGradient = 'rgba(59, 130, 246, 0.7)';
-        }
-
-        if (chartInstance) chartInstance.destroy();
-
-        chartInstance = new Chart(ctx, {
-            type: chartType,
-            data: {
-                labels: displayLabels,
-                datasets: [
-                    {
-                        label: currentViewMode === 'weekly' ? 'Weekly Avg Weight (kg)' : 'Weight Track (kg)',
-                        data: displayData,
-                        borderColor: '#3b82f6',
-                        backgroundColor: bgGradient,
-                        borderWidth: 3,
-                        tension: tension,
-                        stepped: isStepped,
-                        fill: isFilled,
-                        pointBackgroundColor: '#ffffff',
-                        pointBorderColor: '#3b82f6',
-                        pointBorderWidth: 2,
-                        pointRadius: 4,
-                        pointHoverRadius: 6
-                    },
-                    {
-                        label: 'Target Goal Line',
-                        data: goalData,
-                        borderColor: '#10b981',
-                        borderWidth: 2,
-                        borderDash: [6, 6],
-                        type: 'line',
-                        pointRadius: 0,
-                        fill: false
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    y: {
-                        min: Math.min(strictGoalWeight, ...displayData) - 3,
-                        max: Math.max(strictStartWeight, ...displayData) + 3
-                    }
-                }
-            }
-        });
-    }
-
-    function renderAchievements() {
-        const container = document.getElementById("achievementsContainer");
-        container.innerHTML = "";
-        
-        const startWeight = parseFloat(settings.startWeight);
-        const goalWeight = parseFloat(settings.goalWeight);
-        const maxWeightToLose = startWeight - goalWeight;
-        
-        const currentWeight = entries.length > 0 ? parseFloat(entries[entries.length - 1].weight) : startWeight;
-        const totalLost = startWeight - currentWeight;
-
-        // Filter achievements to only show those within the calculated drop range
-        const validAchievements = achievementList.filter(ach => ach.target <= maxWeightToLose);
-        const sorted = [...validAchievements].sort((a, b) => a.target - b.target);
-
-        sorted.forEach(ach => {
-            const isUnlocked = totalLost >= ach.target;
-            const percent = Math.min((totalLost / ach.target) * 100, 100);
-            
-            const card = document.createElement("div");
-            card.className = `achievement-card ${isUnlocked ? 'unlocked' : ''}`;
-            card.innerHTML = `
-                <div class="emoji">${ach.emoji}</div>
-                <div class="ach-title">${ach.title}</div>
-                <div class="ach-target">${ach.target.toFixed(1)}kg lost</div>
-                <div class="progress-bar">
-                    <div class="progress-fill" style="width: ${isUnlocked ? 100 : percent}%"></div>
+        <!-- Chart Section -->
+        <div class="container-lg px-0 px-md-2">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 chart-controls">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Time range">
+                    <button type="button" class="btn btn-outline-secondary active" data-range="all" onclick="setChartRange('all', this)">All</button>
+                    <button type="button" class="btn btn-outline-secondary" data-range="90" onclick="setChartRange('90', this)">90d</button>
+                    <button type="button" class="btn btn-outline-secondary" data-range="30" onclick="setChartRange('30', this)">30d</button>
                 </div>
+                <div class="d-flex align-items-center gap-2">
+                    <div class="form-check form-switch mb-0 small">
+                        <input class="form-check-input" type="checkbox" id="toggle-trend" checked onchange="renderChart()">
+                        <label class="form-check-label text-muted" for="toggle-trend">Trend</label>
+                    </div>
+                    <div class="form-check form-switch mb-0 small">
+                        <input class="form-check-input" type="checkbox" id="toggle-fullscale" onchange="renderChart()">
+                        <label class="form-check-label text-muted" for="toggle-fullscale">Start–Goal Scale</label>
+                    </div>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Chart type">
+                        <button type="button" class="btn btn-outline-secondary active" id="btn-type-line" onclick="setChartType('line')">Line</button>
+                        <button type="button" class="btn btn-outline-secondary" id="btn-type-bar" onclick="setChartType('bar')">Bar</button>
+                    </div>
+                </div>
+            </div>
+            <div class="chart-wrapper">
+                <canvas id="weightChart"></canvas>
+            </div>
+        </div>
+
+        <hr class="my-4">
+
+        <!-- Milestones Grid -->
+        <div class="container px-0">
+            <div id="milestones-grid" class="d-flex flex-wrap justify-content-center gap-2" style="text-align: center; font-size: small;"></div>
+        </div>
+    </div>
+
+    <!-- PRINT / FULL TABLE VIEW -->
+    <div id="print-view" class="container py-3 d-none" style="max-width: 820px;">
+        <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+            <button class="btn btn-outline-secondary btn-sm" onclick="togglePrintView(false)">← Back to Dashboard</button>
+            <button class="btn btn-dark btn-sm" onclick="window.print()">🖨️ Print Page</button>
+        </div>
+
+        <div id="print-goal-banner" class="d-none">
+            <h2 class="text-success text-center mb-2">GOAL REACHED!</h2>
+        </div>
+
+        <div class="summary-container text-center mb-2" id="print-summary"></div>
+
+        <hr class="my-3">
+
+        <div class="table-responsive">
+            <table class="table table-sm w-100" style="font-size: small;">
+                <thead>
+                    <tr>
+                        <th scope="col" style="width: 32px;">📝</th>
+                        <th scope="col">Date</th>
+                        <th scope="col">Weight</th>
+                        <th scope="col">From previous</th>
+                        <th scope="col">From beginning</th>
+                    </tr>
+                </thead>
+                <tbody id="print-table-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- OFFCANVAS: WEIGHT HISTORY LIST -->
+    <div class="offcanvas offcanvas-start" tabindex="-1" id="offcanvasWeights" aria-labelledby="offcanvasWeightsLabel">
+        <div class="offcanvas-header">
+            <h6 class="offcanvas-title text-muted" id="offcanvasWeightsLabel">Weight History</h6>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+        <div class="offcanvas-body pt-0">
+            <div style="font-size: small;">
+                <hr class="mt-0">
+                <table class="table table-sm w-100 align-middle">
+                    <tbody id="offcanvas-weights-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ADD WEIGHT -->
+    <div class="modal fade" id="Add_Weight_Modal" tabindex="-1" aria-labelledby="Add_Weight_ModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h4 class="modal-title fs-5" id="Add_Weight_ModalLabel">Add weight</h4>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="add-weight-form">
+                        <div class="mb-3">
+                            <label for="add-weight-value" class="form-label small fw-semibold">Current Weight (kg)</label>
+                            <input type="number" step="0.01" min="20" max="400" class="form-control" id="add-weight-value" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="add-weight-date" class="form-label small fw-semibold">Date</label>
+                            <input type="date" class="form-control" id="add-weight-date" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="add-weight-desc" class="form-label small fw-semibold">Notes</label>
+                            <textarea class="form-control" id="add-weight-desc" rows="3"></textarea>
+                        </div>
+                        <div class="text-center">
+                            <button class="btn btn-dark border-0 btn-sm shadow-sm" style="min-width: 75px;" type="submit">Add</button>
+                            <button class="btn btn-secondary border-0 btn-sm shadow-sm" data-bs-dismiss="modal" type="button" style="min-width: 75px;">Cancel</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: EDIT / DELETE WEIGHT -->
+    <div class="modal fade" id="Edit_Weight_Modal" tabindex="-1" aria-labelledby="Edit_Weight_ModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h4 class="modal-title fs-5" id="Edit_Weight_ModalLabel">Edit weight</h4>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="edit-weight-form">
+                        <input type="hidden" id="edit-weight-id">
+                        <div class="mb-3">
+                            <label for="edit-weight-value" class="form-label small fw-semibold">Current Weight (kg)</label>
+                            <input type="number" step="0.01" min="20" max="400" class="form-control" id="edit-weight-value" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="edit-weight-date" class="form-label small fw-semibold">Date</label>
+                            <input type="date" class="form-control" id="edit-weight-date" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="edit-weight-desc" class="form-label small fw-semibold">Notes</label>
+                            <textarea class="form-control" id="edit-weight-desc" rows="3"></textarea>
+                        </div>
+                        <div class="text-center">
+                            <button class="btn btn-dark border-0 btn-sm shadow-sm" style="min-width: 75px;" type="submit">Save</button>
+                            <button class="btn btn-outline-danger btn-sm shadow-sm" type="button" data-bs-toggle="collapse" data-bs-target="#collapseDelete" aria-expanded="false" aria-controls="collapseDelete" style="min-width: 75px;">Delete</button>
+                            <button class="btn btn-secondary border-0 btn-sm shadow-sm" data-bs-dismiss="modal" type="button" style="min-width: 75px;">Cancel</button>
+                        </div>
+                    </form>
+                    <div class="collapse mt-3" id="collapseDelete">
+                        <div class="text-center p-2 bg-light rounded border">
+                            <div class="small text-muted mb-2">Delete this entry permanently?</div>
+                            <button class="btn btn-danger border-0 btn-sm shadow-sm" style="min-width: 85px;" onclick="confirmDeleteWeight()">Confirm</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: PROFILE SETTINGS -->
+    <div class="modal fade" id="Profile_Modal" tabindex="-1" aria-labelledby="Profile_ModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h4 class="modal-title fs-5" id="Profile_ModalLabel">Weight Profile</h4>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="profile-form">
+                        <div class="mb-3">
+                            <label for="profile-start" class="form-label small fw-semibold">Start Weight (kg)</label>
+                            <input type="number" step="0.1" min="20" max="400" class="form-control" id="profile-start" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="profile-goal" class="form-label small fw-semibold">Goal Weight (kg)</label>
+                            <input type="number" step="0.1" min="20" max="400" class="form-control" id="profile-goal" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="profile-height" class="form-label small fw-semibold">Height (cm)</label>
+                            <input type="number" step="0.5" min="50" max="250" class="form-control" id="profile-height" required>
+                        </div>
+                        <div class="text-center">
+                            <button class="btn btn-dark border-0 btn-sm shadow-sm" style="min-width: 75px;" type="submit">Save</button>
+                            <button class="btn btn-secondary border-0 btn-sm shadow-sm" data-bs-dismiss="modal" type="button" style="min-width: 75px;">Cancel</button>
+                        </div>
+                    </form>
+                    <hr class="my-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="small text-muted">Local Backup</span>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="exportBackupJSON()">Export JSON</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: VIEW NOTE -->
+    <div class="modal fade" id="Note_Modal" tabindex="-1" aria-labelledby="Note_ModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fs-6" id="Note_ModalLabel">Note</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body small" id="Note_ModalBody"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATIONS -->
+    <div class="toast-container position-fixed top-0 end-0 p-3">
+        <div id="appToast" class="toast align-items-center text-bg-dark border-0" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body small" id="appToastBody">Saved</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- FOOTER TOOLBAR -->
+    <footer class="app-footer no-print">
+        <button type="button" class="footer-btn shadow-sm" onclick="openAddWeightModal()" title="Add weight">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M14 1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h12zM2 0a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2H2z"/><path d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4z"/></svg>
+        </button>
+
+        <button type="button" class="footer-btn shadow-sm" data-bs-toggle="offcanvas" data-bs-target="#offcanvasWeights" aria-controls="offcanvasWeights" title="Weight history">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M3 2v4.586l7 7L14.586 9l-7-7H3zM2 2a1 1 0 0 1 1-1h4.586a1 1 0 0 1 .707.293l7 7a1 1 0 0 1 0 1.414l-4.586 4.586a1 1 0 0 1-1.414 0l-7-7A1 1 0 0 1 2 6.586V2z"/><path d="M5.5 5a.5.5 0 1 1 0-1 .5.5 0 0 1 0 1zm0 1a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM1 7.086a1 1 0 0 0 .293.707L8.75 15.25l-.043.043a1 1 0 0 1-1.414 0l-7-7A1 1 0 0 1 0 7.586V3a1 1 0 0 1 1-1v5.086z"/></svg>
+        </button>
+
+        <button type="button" class="footer-btn shadow-sm" data-bs-toggle="modal" data-bs-target="#Profile_Modal" title="Weight profile settings">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492zM5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0z"/><path d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52l-.094-.319zm-2.633.283c.246-.835 1.428-.835 1.674 0l.094.319a1.873 1.873 0 0 0 2.693 1.115l.291-.16c.764-.415 1.6.42 1.184 1.185l-.159.292a1.873 1.873 0 0 0 1.116 2.692l.318.094c.835.246.835 1.428 0 1.674l-.319.094a1.873 1.873 0 0 0-1.115 2.693l.16.291c.415.764-.42 1.6-1.185 1.184l-.291-.159a1.873 1.873 0 0 0-2.693 1.116l-.094.318c-.246.835-1.428.835-1.674 0l-.094-.319a1.873 1.873 0 0 0-2.692-1.115l-.292.16c-.764.415-1.6-.42-1.184-1.185l.159-.291A1.873 1.873 0 0 0 1.945 8.93l-.319-.094c-.835-.246-.835-1.428 0-1.674l.319-.094A1.873 1.873 0 0 0 3.06 4.377l-.16-.292c-.415-.764.42-1.6 1.185-1.184l.292.159a1.873 1.873 0 0 0 2.692-1.115l.094-.319z"/></svg>
+        </button>
+
+        <button type="button" id="btn-print-toggle" class="footer-btn shadow-sm" onclick="togglePrintView()" title="Table / Print view">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M2.5 8a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z"/><path d="M5 1a2 2 0 0 0-2 2v2H2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1v1a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-1h1a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1V3a2 2 0 0 0-2-2H5zM4 3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2H4V3zm1 5a2 2 0 0 0-2 2v1H2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v-1a2 2 0 0 0-2-2H5zm7 2v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1z"/></svg>
+        </button>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getDatabase, ref, set, push, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBxKv-xXahSO2TEtwVwXTfU1eJ1ZsaaMAc",
+            authDomain: "tasks-de4d9.firebaseapp.com",
+            databaseURL: "https://tasks-de4d9-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "tasks-de4d9",
+            storageBucket: "tasks-de4d9.firebasestorage.app",
+            messagingSenderId: "908733856196",
+            appId: "1:908733856196:web:b8d268a692a0e079be4c91"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const auth = getAuth(app);
+
+        // Dedicated Firebase paths (separate from tasksList / trackerData)
+        const profileRef = ref(db, 'healthApp/profile');
+        const weightsRef = ref(db, 'healthApp/weights');
+
+        let userProfile = null;
+        let weightEntries = []; // sorted ascending by date
+        let processedEntries = []; // ascending with computed diffs
+        let chartInstance = null;
+        let currentChartRange = 'all';
+        let currentChartType = 'line';
+        let isPrintMode = false;
+        let profileLoaded = false;
+        let weightsLoaded = false;
+
+        // Helpers
+        const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+        const clampPercent = (val) => Math.max(0, Math.min(100, Math.floor(val)));
+        const formatDateDot = (iso) => iso ? iso.replace(/-/g, '.') : '';
+
+        function getTodayISO() {
+            const d = new Date();
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function addDaysFormatted(days) {
+            const d = new Date();
+            d.setDate(d.getDate() + days);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}.${m}.${day}`;
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function showToast(message) {
+            document.getElementById('appToastBody').textContent = message;
+            const toastEl = document.getElementById('appToast');
+            bootstrap.Toast.getOrCreateInstance(toastEl, { delay: 2500 }).show();
+        }
+
+        // Auth & Realtime Listeners
+        signInAnonymously(auth).then(() => {
+            onValue(profileRef, (snap) => {
+                userProfile = snap.exists() ? snap.val() : null;
+                profileLoaded = true;
+                syncProfileForm();
+                renderApp();
+            }, (err) => {
+                console.error(err);
+                alert("Firebase Error: Check your database rules.");
+            });
+
+            onValue(weightsRef, (snap) => {
+                const raw = snap.val();
+                if (raw && typeof raw === 'object') {
+                    weightEntries = Object.entries(raw)
+                        .map(([id, val]) => ({
+                            id,
+                            weight_value: parseFloat(val.weight_value),
+                            weight_date: val.weight_date,
+                            weight_description: val.weight_description || ''
+                        }))
+                        .filter(e => !isNaN(e.weight_value) && e.weight_date)
+                        .sort((a, b) => a.weight_date.localeCompare(b.weight_date) || a.id.localeCompare(b.id));
+                } else {
+                    weightEntries = [];
+                }
+                weightsLoaded = true;
+                renderApp();
+            });
+        }).catch((err) => {
+            console.error("Silent login failed:", err);
+            document.getElementById('loading-state').innerHTML = `<div class="text-danger small">Firebase login failed. Check console.</div>`;
+        });
+
+        function syncProfileForm() {
+            if (!userProfile) return;
+            document.getElementById('profile-start').value = userProfile.weight_start ?? '';
+            document.getElementById('profile-goal').value = userProfile.weight_goal ?? '';
+            document.getElementById('profile-height').value = userProfile.height ?? '';
+        }
+
+        function computeStats() {
+            const wStart = parseFloat(userProfile.weight_start);
+            const wGoal = parseFloat(userProfile.weight_goal);
+            const heightCm = parseFloat(userProfile.height);
+
+            let prevWeight = wStart;
+            let daysLost = 0;
+            let daysGained = 0;
+            let daysNoDiff = 0;
+
+            processedEntries = weightEntries.map((w) => {
+                let icon = '■';
+                let iconClass = 'warning';
+                if (w.weight_value < prevWeight) {
+                    icon = '▼';
+                    iconClass = 'success';
+                    daysLost++;
+                } else if (w.weight_value > prevWeight) {
+                    icon = '▲';
+                    iconClass = 'danger';
+                    daysGained++;
+                } else {
+                    daysNoDiff++;
+                }
+
+                const diffVal = round2(prevWeight - w.weight_value);
+                const diffText = diffVal < 0 ? `+ ${Math.abs(diffVal)}kg` : `- ${diffVal}kg`;
+                const diffClean = diffVal < 0 ? `${Math.abs(diffVal)}` : `${diffVal}`;
+                prevWeight = w.weight_value;
+
+                const fromStartVal = Math.abs(round2(wStart - w.weight_value));
+                let totalState = '■';
+                let totalStateClass = 'warning';
+                if (wStart < w.weight_value) {
+                    totalState = '▲';
+                    totalStateClass = 'danger';
+                } else if (wStart > w.weight_value) {
+                    totalState = '▼';
+                    totalStateClass = 'success';
+                }
+
+                return {
+                    ...w,
+                    icon,
+                    iconClass,
+                    diffText,
+                    diffClean,
+                    fromStartVal,
+                    totalState,
+                    totalStateClass
+                };
+            });
+
+            const firstEntryDate = weightEntries[0].weight_date;
+            const daysOnDiet = weightEntries.length;
+            const weightCurrent = weightEntries[weightEntries.length - 1].weight_value;
+            const totalDiff = round2(wStart - wGoal);
+            const halfWay = round2(totalDiff / 2);
+            const lostUpToNow = round2(wStart - weightCurrent);
+            const lostUpToNowText = lostUpToNow < 0
+                ? `${Math.abs(lostUpToNow)}kg gained`
+                : `${lostUpToNow}kg lost`;
+
+            const lostPerDayVal = round2(lostUpToNow / daysOnDiet);
+            const lostPerDayText = lostPerDayVal < 0
+                ? `${Math.abs(lostPerDayVal)}kg gained per day`
+                : `${lostPerDayVal}kg lost per day`;
+
+            const remainingWeight = round2(totalDiff - lostUpToNow);
+
+            let daysLeft = null;
+            let daysLeftDate = null;
+            if (lostPerDayVal > 0 && remainingWeight > 0) {
+                const rawDays = remainingWeight / lostPerDayVal;
+                daysLeft = (rawDays < 1 && rawDays > 0) ? 1 : Math.floor(rawDays);
+                daysLeftDate = addDaysFormatted(daysLeft);
+            }
+
+            const hMeters = heightCm / 100;
+            const bmiStart = round2(wStart / (hMeters * hMeters));
+            const bmiNow = round2(weightCurrent / (hMeters * hMeters));
+            const bmiGoal = round2(wGoal / (hMeters * hMeters));
+
+            const percentFull = totalDiff > 0 ? clampPercent((lostUpToNow * 100) / totalDiff) : (weightCurrent <= wGoal ? 100 : 0);
+            const percentHalf = halfWay > 0 ? clampPercent((lostUpToNow * 100) / halfWay) : 100;
+            const achievedFull = weightCurrent <= wGoal || percentFull >= 100;
+
+            return {
+                wStart, wGoal, heightCm,
+                firstEntryDate, daysOnDiet, weightCurrent,
+                totalDiff, halfWay, lostUpToNow, lostUpToNowText,
+                lostPerDayVal, lostPerDayText, remainingWeight,
+                daysLeft, daysLeftDate,
+                daysLost, daysNoDiff, daysGained,
+                bmiStart, bmiNow, bmiGoal,
+                percentFull, percentHalf, achievedFull
+            };
+        }
+
+        function buildSummaryHTML(s) {
+            let goalDaysCell = '<div class="text-success">-</div>';
+            if (s.achievedFull) {
+                goalDaysCell = '<div class="text-success fw-semibold">GOAL REACHED!</div>';
+            } else if (s.daysLeft !== null && s.daysLeft > 0) {
+                const plural = s.daysLeft === 1 ? '' : 's';
+                goalDaysCell = `<div class="text-success">${s.daysLeft} day${plural} left<br><small style="font-size: xx-small; font-style: italic; color: grey;">${s.daysLeftDate}</small></div>`;
+            }
+
+            return `
+                <table class="table table-sm table-borderless mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col" style="width: 33.3%;"><div class="bg-danger rounded text-white h6 py-1 mb-0">Start</div></th>
+                            <th scope="col" style="width: 33.3%;"><div class="bg-primary rounded text-white h6 py-1 mb-0">Current</div></th>
+                            <th scope="col" style="width: 33.3%;"><div class="bg-success rounded text-white h6 py-1 mb-0">Goal</div></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><div class="text-danger">${s.wStart}kg</div></td>
+                            <td><div class="text-primary" style="font-size: large; font-weight: bold;">${s.weightCurrent}kg</div></td>
+                            <td><div class="text-success">${s.wGoal}kg</div></td>
+                        </tr>
+                        <tr>
+                            <td><div class="text-danger">${s.totalDiff}kg</div></td>
+                            <td><div class="text-primary fw-bold">${s.lostUpToNowText}</div></td>
+                            <td><div class="text-success">${s.remainingWeight <= 0 ? 0 : s.remainingWeight}kg</div></td>
+                        </tr>
+                        <tr>
+                            <td><div class="text-danger">BMI ${s.bmiStart}</div></td>
+                            <td><div class="text-primary fw-bold">${s.bmiNow}</div></td>
+                            <td><div class="text-success">${s.bmiGoal}</div></td>
+                        </tr>
+                        <tr>
+                            <td><div class="text-danger">${formatDateDot(s.firstEntryDate)}</div></td>
+                            <td><div class="text-primary fw-bold">${s.daysOnDiet} days</div></td>
+                            <td>${goalDaysCell}</td>
+                        </tr>
+                        <tr>
+                            <td colspan="3">
+                                <div class="w-100 text-secondary">
+                                    ${s.lostPerDayText} ⋮
+                                    ${s.daysLost} <small class="text-success">▼</small> days,
+                                    ${s.daysNoDiff} <small class="text-warning">■</small> days,
+                                    ${s.daysGained} <small class="text-danger">▲</small> days
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             `;
-            container.appendChild(card);
+        }
+
+        function renderMilestones(s) {
+            const milestones = [
+                { title: 'Goal Reached', subtitle: `Required: ${s.totalDiff}kg`, percent: s.percentFull, show: true },
+                { title: 'Half Way', subtitle: `Required: ${s.halfWay}kg`, percent: s.percentHalf, show: true },
+                { title: '5kg milestone', target: 5 },
+                { title: '10kg milestone', target: 10 },
+                { title: '15kg milestone', target: 15 },
+                { title: '20kg milestone', target: 20 },
+                { title: '25kg milestone', target: 25 },
+                { title: '30kg milestone', target: 30 },
+                { emoji: '🦆', subtitle: 'A Duck!: 1.5kg', target: 1.5 },
+                { emoji: '👶', subtitle: 'Average baby: 3.3kg', target: 3.3 },
+                { emoji: '🐎', subtitle: '1/1000 of a horse: 4.2kg', target: 4.2 },
+                { emoji: '🪨', subtitle: '1 Stone: 6.35kg', target: 6.35029 },
+                { emoji: '🧱', subtitle: '5 bricks: 11kg', target: 11 },
+                { emoji: '🐹', subtitle: '100 hamsters: 16kg', target: 16 }
+            ];
+
+            const grid = document.getElementById('milestones-grid');
+            grid.innerHTML = '';
+
+            milestones.forEach(m => {
+                const shouldShow = m.show !== undefined ? m.show : (s.totalDiff >= m.target);
+                if (!shouldShow) return;
+
+                const pct = m.percent !== undefined ? m.percent : clampPercent((s.lostUpToNow * 100) / m.target);
+                const doneClass = pct >= 100 ? 'text-bg-success' : '';
+
+                const card = document.createElement('div');
+                card.className = `card shadow-sm border-light rounded milestone-card ${doneClass}`;
+                card.innerHTML = `
+                    <div class="card-body text-center d-flex flex-column p-2">
+                        ${m.emoji
+                            ? `<div class="card-title mb-1" style="font-size: 2rem; line-height: 1.1;">${m.emoji}</div>`
+                            : `<strong class="card-title mb-1">${m.title}</strong>`
+                        }
+                        ${m.subtitle ? `<small class="card-text mb-2">${m.subtitle}</small>` : ''}
+                        <div class="progress mt-auto" style="height: 16px;">
+                            <div class="progress-bar" role="progressbar" style="width: ${pct}%" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">${pct}%</div>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function renderLists() {
+            const reversed = [...processedEntries].reverse();
+
+            // Offcanvas table
+            const offBody = document.getElementById('offcanvas-weights-body');
+            offBody.innerHTML = reversed.map(w => `
+                <tr>
+                    <td style="white-space: nowrap;">
+                        <a class="clickable-date" onclick="openEditWeightModal('${w.id}')">${formatDateDot(w.weight_date)}</a>
+                        <strong class="mx-2 text-${w.iconClass}">${w.icon}</strong>
+                        <small class="fw-semibold">${w.weight_value}</small>
+                    </td>
+                    <td class="text-end text-muted"><small>${w.diffText}</small></td>
+                    <td class="text-end" style="width: 22px;">
+                        ${w.weight_description ? `<a class="note-trigger" title="View note" onclick="openNoteModal('${w.id}')">📝</a>` : ''}
+                    </td>
+                </tr>
+            `).join('');
+
+            // Print table
+            const printBody = document.getElementById('print-table-body');
+            printBody.innerHTML = reversed.map(w => `
+                <tr>
+                    <td>
+                        ${w.weight_description ? `<a class="note-trigger" onclick="openNoteModal('${w.id}')">📝</a>` : ''}
+                    </td>
+                    <td>
+                        <a class="clickable-date" onclick="openEditWeightModal('${w.id}')">${formatDateDot(w.weight_date)}</a>
+                    </td>
+                    <td class="fw-semibold">${w.weight_value}</td>
+                    <td><strong class="me-1 text-${w.iconClass}">${w.icon}</strong> ${w.diffClean}</td>
+                    <td><strong class="me-1 text-${w.totalStateClass}">${w.totalState}</strong> ${w.fromStartVal}</td>
+                </tr>
+            `).join('');
+        }
+
+        // Custom Chart.js plugin for Start & Goal horizontal reference lines
+        const referenceLinesPlugin = {
+            id: 'referenceLines',
+            afterDatasetsDraw(chart) {
+                if (!userProfile) return;
+                const { ctx, chartArea: { left, right, top, bottom }, scales: { y } } = chart;
+                const lines = [
+                    { value: parseFloat(userProfile.weight_start), color: 'rgba(220, 53, 69, 0.65)', label: `Start ${userProfile.weight_start}kg` },
+                    { value: parseFloat(userProfile.weight_goal), color: 'rgba(25, 135, 84, 0.75)', label: `Goal ${userProfile.weight_goal}kg` }
+                ];
+
+                ctx.save();
+                lines.forEach(line => {
+                    const yPos = y.getPixelForValue(line.value);
+                    if (yPos < top - 2 || yPos > bottom + 2) return;
+
+                    ctx.beginPath();
+                    ctx.setLineDash([6, 4]);
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeStyle = line.color;
+                    ctx.moveTo(left, yPos);
+                    ctx.lineTo(right, yPos);
+                    ctx.stroke();
+
+                    ctx.setLineDash([]);
+                    ctx.fillStyle = line.color;
+                    ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+                    ctx.textAlign = 'right';
+                    ctx.fillText(line.label, right - 6, yPos - 5);
+                });
+                ctx.restore();
+            }
+        };
+
+        window.renderChart = function () {
+            if (!userProfile || processedEntries.length === 0) return;
+
+            let filtered = processedEntries;
+            if (currentChartRange !== 'all') {
+                const days = parseInt(currentChartRange, 10);
+                const cutoff = new Date();
+                cutoff.setDate(cutoff.getDate() - days);
+                const cutoffIso = cutoff.toISOString().slice(0, 10);
+                const subset = processedEntries.filter(e => e.weight_date >= cutoffIso);
+                if (subset.length > 0) filtered = subset;
+            }
+
+            const labels = filtered.map(e => formatDateDot(e.weight_date));
+            const values = filtered.map(e => e.weight_value);
+
+            // 7-entry moving average
+            const showTrend = document.getElementById('toggle-trend').checked && currentChartType === 'line';
+            const movingAvg = values.map((_, idx) => {
+                const start = Math.max(0, idx - 6);
+                const slice = values.slice(start, idx + 1);
+                return round2(slice.reduce((a, b) => a + b, 0) / slice.length);
+            });
+
+            // Smart Y-axis bounds
+            const fullScale = document.getElementById('toggle-fullscale').checked;
+            const scalePool = fullScale
+                ? [...values, parseFloat(userProfile.weight_start), parseFloat(userProfile.weight_goal)]
+                : [...values];
+            const minVal = Math.min(...scalePool);
+            const maxVal = Math.max(...scalePool);
+            const pad = Math.max(1, round2((maxVal - minVal) * 0.12));
+
+            const datasets = [
+                {
+                    label: 'Weight (kg)',
+                    data: values,
+                    borderColor: '#0d6efd',
+                    backgroundColor: currentChartType === 'line' ? 'rgba(13, 110, 253, 0.10)' : 'rgba(13, 110, 253, 0.72)',
+                    fill: currentChartType === 'line',
+                    tension: 0.25,
+                    borderWidth: 2,
+                    pointRadius: filtered.length > 60 ? 2 : 3.5,
+                    pointHoverRadius: 6,
+                    pointBackgroundColor: '#0d6efd',
+                    borderRadius: currentChartType === 'bar' ? 4 : 0
+                }
+            ];
+
+            if (showTrend && values.length >= 3) {
+                datasets.push({
+                    label: '7-entry Trend',
+                    data: movingAvg,
+                    borderColor: '#6f42c1',
+                    borderDash: [5, 4],
+                    borderWidth: 1.8,
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0.35
+                });
+            }
+
+            const ctx = document.getElementById('weightChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+
+            chartInstance = new Chart(ctx, {
+                type: currentChartType,
+                data: { labels, datasets },
+                plugins: [referenceLinesPlugin],
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            display: showTrend && values.length >= 3,
+                            position: 'top',
+                            labels: { boxWidth: 12, font: { size: 11 } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                afterBody: (items) => {
+                                    const entry = filtered[items[0].dataIndex];
+                                    if (!entry) return [];
+                                    const extra = [
+                                        `Change: ${entry.icon} ${entry.diffText}`,
+                                        `From start: ${entry.totalState} ${entry.fromStartVal}kg`
+                                    ];
+                                    if (entry.weight_description) {
+                                        const notePreview = entry.weight_description.length > 60
+                                            ? entry.weight_description.slice(0, 60) + '…'
+                                            : entry.weight_description;
+                                        extra.push(`Note: ${notePreview}`);
+                                    }
+                                    return extra;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { maxTicksLimit: 10, font: { size: 11 } }
+                        },
+                        y: {
+                            suggestedMin: Math.floor(minVal - pad),
+                            suggestedMax: Math.ceil(maxVal + pad),
+                            ticks: {
+                                callback: (v) => v + ' kg',
+                                font: { size: 11 }
+                            },
+                            grid: { color: 'rgba(0,0,0,0.06)' }
+                        }
+                    }
+                }
+            });
+        };
+
+        window.setChartRange = function (range, btnEl) {
+            currentChartRange = range;
+            document.querySelectorAll('[data-range]').forEach(b => b.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
+            renderChart();
+        };
+
+        window.setChartType = function (type) {
+            currentChartType = type;
+            document.getElementById('btn-type-line').classList.toggle('active', type === 'line');
+            document.getElementById('btn-type-bar').classList.toggle('active', type === 'bar');
+            renderChart();
+        };
+
+        function renderApp() {
+            if (!profileLoaded || !weightsLoaded) return;
+
+            document.getElementById('loading-state').classList.add('d-none');
+
+            const hasProfile = userProfile && userProfile.weight_start && userProfile.weight_goal && userProfile.height;
+            if (!hasProfile) {
+                document.getElementById('setup-profile-state').classList.remove('d-none');
+                document.getElementById('empty-weights-state').classList.add('d-none');
+                document.getElementById('dashboard-view').classList.add('d-none');
+                document.getElementById('print-view').classList.add('d-none');
+                return;
+            }
+
+            document.getElementById('setup-profile-state').classList.add('d-none');
+
+            if (weightEntries.length === 0) {
+                document.getElementById('empty-weights-state').classList.remove('d-none');
+                document.getElementById('dashboard-view').classList.add('d-none');
+                document.getElementById('print-view').classList.add('d-none');
+                return;
+            }
+
+            document.getElementById('empty-weights-state').classList.add('d-none');
+
+            const stats = computeStats();
+            const summaryHTML = buildSummaryHTML(stats);
+
+            document.getElementById('goal-reached-banner').classList.toggle('d-none', !stats.achievedFull);
+            document.getElementById('print-goal-banner').classList.toggle('d-none', !stats.achievedFull);
+            document.getElementById('dashboard-summary').innerHTML = summaryHTML;
+            document.getElementById('print-summary').innerHTML = summaryHTML;
+
+            renderMilestones(stats);
+            renderLists();
+
+            document.getElementById('dashboard-view').classList.toggle('d-none', isPrintMode);
+            document.getElementById('print-view').classList.toggle('d-none', !isPrintMode);
+            document.getElementById('btn-print-toggle').classList.toggle('active', isPrintMode);
+
+            if (!isPrintMode) {
+                renderChart();
+            }
+        }
+
+        // UI Actions
+        window.togglePrintView = function (forceState) {
+            isPrintMode = typeof forceState === 'boolean' ? forceState : !isPrintMode;
+            renderApp();
+            window.scrollTo({ top: 0, behavior: 'instant' });
+        };
+
+        window.openAddWeightModal = function () {
+            document.getElementById('add-weight-form').reset();
+            document.getElementById('add-weight-date').value = getTodayISO();
+            if (weightEntries.length > 0) {
+                document.getElementById('add-weight-value').placeholder = weightEntries[weightEntries.length - 1].weight_value;
+            }
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('Add_Weight_Modal')).show();
+        };
+
+        window.openEditWeightModal = function (id) {
+            const entry = weightEntries.find(e => e.id === id);
+            if (!entry) return;
+
+            // Close offcanvas if open
+            const offEl = document.getElementById('offcanvasWeights');
+            const offInst = bootstrap.Offcanvas.getInstance(offEl);
+            if (offInst) offInst.hide();
+
+            // Reset delete confirmation collapse
+            const collapseEl = document.getElementById('collapseDelete');
+            const collapseInst = bootstrap.Collapse.getInstance(collapseEl);
+            if (collapseInst) collapseInst.hide();
+
+            document.getElementById('edit-weight-id').value = entry.id;
+            document.getElementById('edit-weight-value').value = entry.weight_value;
+            document.getElementById('edit-weight-date').value = entry.weight_date;
+            document.getElementById('edit-weight-desc').value = entry.weight_description || '';
+
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('Edit_Weight_Modal')).show();
+        };
+
+        window.openNoteModal = function (id) {
+            const entry = weightEntries.find(e => e.id === id);
+            if (!entry) return;
+            document.getElementById('Note_ModalLabel').textContent = `${formatDateDot(entry.weight_date)} | ${entry.weight_value}kg`;
+            document.getElementById('Note_ModalBody').innerHTML = escapeHtml(entry.weight_description).replace(/\n/g, '<br>');
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('Note_Modal')).show();
+        };
+
+        window.confirmDeleteWeight = function () {
+            const id = document.getElementById('edit-weight-id').value;
+            if (!id) return;
+            remove(ref(db, `healthApp/weights/${id}`)).then(() => {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('Edit_Weight_Modal')).hide();
+                showToast('Weight entry deleted.');
+            });
+        };
+
+        window.exportBackupJSON = function () {
+            const payload = {
+                exportedAt: new Date().toISOString(),
+                profile: userProfile,
+                weights: weightEntries
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `health_backup_${getTodayISO()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        };
+
+        // Form Submissions
+        document.getElementById('add-weight-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const val = parseFloat(document.getElementById('add-weight-value').value);
+            const date = document.getElementById('add-weight-date').value;
+            const desc = document.getElementById('add-weight-desc').value.trim();
+            if (isNaN(val) || !date) return;
+
+            push(weightsRef, {
+                weight_value: val,
+                weight_date: date,
+                weight_description: desc
+            }).then(() => {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('Add_Weight_Modal')).hide();
+                showToast(`${formatDateDot(date)} | ${val}kg added`);
+            });
         });
-    }
 
-    window.editEntry = function(id, date, weight, note) {
-        document.getElementById("entryDate").value = date;
-        document.getElementById("entryWeight").value = weight;
-        document.getElementById("entryNote").value = note;
-        
-        currentlyEditingId = id;
-        document.getElementById("submitBtn").innerText = "Update Entry";
-        document.getElementById("cancelEditBtn").style.display = "inline-block";
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    };
+        document.getElementById('edit-weight-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('edit-weight-id').value;
+            const val = parseFloat(document.getElementById('edit-weight-value').value);
+            const date = document.getElementById('edit-weight-date').value;
+            const desc = document.getElementById('edit-weight-desc').value.trim();
+            if (!id || isNaN(val) || !date) return;
 
-    window.cancelEdit = function() {
-        currentlyEditingId = null;
-        document.getElementById("entryForm").reset();
-        document.getElementById("entryDate").valueAsDate = new Date();
-        document.getElementById("submitBtn").innerText = "Save Entry";
-        document.getElementById("cancelEditBtn").style.display = "none";
-    };
-
-    window.deleteEntry = function(id) {
-        if (confirm("Are you sure you want to permanently delete this entry?")) {
-            remove(ref(db, `healthy_diary/entries/${id}`));
-            if (currentlyEditingId === id) cancelEdit();
-        }
-    };
-
-    document.getElementById("entryForm").addEventListener("submit", (e) => {
-        e.preventDefault();
-        const date = document.getElementById("entryDate").value;
-        const weight = parseFloat(document.getElementById("entryWeight").value);
-        const note = document.getElementById("entryNote").value;
-
-        const conflict = entries.some(el => el.date === date && el.id !== currentlyEditingId);
-        if (conflict) {
-            alert("An entry for this date already exists!");
-            return;
-        }
-
-        if (currentlyEditingId) {
-            update(ref(db, `healthy_diary/entries/${currentlyEditingId}`), { date, weight, note });
-            cancelEdit();
-        } else {
-            const entriesRef = ref(db, 'healthy_diary/entries');
-            const newEntryRef = push(entriesRef);
-            set(newEntryRef, { date, weight, note });
-            document.getElementById("entryForm").reset();
-            document.getElementById("entryDate").valueAsDate = new Date();
-        }
-    });
-
-    document.getElementById("settingsForm").addEventListener("submit", (e) => {
-        e.preventDefault();
-        const startWeight = parseFloat(document.getElementById("setStartWeight").value);
-        const goalWeight = parseFloat(document.getElementById("setGoalWeight").value);
-        const height = parseFloat(document.getElementById("setHeight").value);
-
-        set(ref(db, 'healthy_diary/settings'), {
-            startWeight,
-            goalWeight,
-            height,
-            graphType: settings.graphType || 'bar'
+            set(ref(db, `healthApp/weights/${id}`), {
+                weight_value: val,
+                weight_date: date,
+                weight_description: desc
+            }).then(() => {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('Edit_Weight_Modal')).hide();
+                showToast(`${formatDateDot(date)} | ${val}kg updated`);
+            });
         });
-        alert("Configuration updated successfully!");
-    });
 
-    document.getElementById("graphType").addEventListener("change", (e) => {
-        const type = e.target.value;
-        settings.graphType = type;
-        renderChart();
-        set(ref(db, 'healthy_diary/settings/graphType'), type);
-    });
+        document.getElementById('profile-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const weight_start = parseFloat(document.getElementById('profile-start').value);
+            const weight_goal = parseFloat(document.getElementById('profile-goal').value);
+            const height = parseFloat(document.getElementById('profile-height').value);
+            if (isNaN(weight_start) || isNaN(weight_goal) || isNaN(height)) return;
 
-    // View Mode Listener (Daily vs Weekly)
-    document.getElementById("chartViewMode").addEventListener("change", (e) => {
-        currentViewMode = e.target.value;
-        renderChart();
-    });
-
-    window.showSection = function(sectionId) {
-        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        document.getElementById(sectionId).classList.add('active');
-        event.currentTarget.classList.add('active');
-    };
-
-    document.getElementById("entryDate").valueAsDate = new Date();
-</script>
+            set(profileRef, { weight_start, weight_goal, height }).then(() => {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('Profile_Modal')).hide();
+                showToast('Weight profile saved');
+            });
+        });
+    </script>
 </body>
 </html>
